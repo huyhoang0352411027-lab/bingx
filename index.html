@@ -69,14 +69,18 @@
                     <i data-lucide="activity" class="w-5 h-5 text-white"></i>
                 </div>
                 <div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-1.5 flex-wrap">
                         <h1 class="font-extrabold text-sm sm:text-base tracking-tight text-white">BingX & Coinglass AI</h1>
                         <span id="live-status-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-bullGreen border border-emerald-500/30">
                             <span class="w-1.5 h-1.5 rounded-full bg-bullGreen animate-ping"></span>
                             LIVE
                         </span>
+                        <a href="https://huyhoang0352411027-lab.github.io/bingx/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-bingxBlue/20 hover:bg-bingxBlue text-blue-300 hover:text-white border border-bingxBlue/40 transition" title="Mở trực tiếp Link Web GitHub Pages của bạn">
+                            <span>🌐 Link Web</span>
+                            <i data-lucide="external-link" class="w-2.5 h-2.5"></i>
+                        </a>
                     </div>
-                    <p class="text-[11px] text-slate-400">Hợp đồng BingX • CDX Vàng • Coinglass</p>
+                    <p class="text-[11px] text-slate-400">Hợp đồng BingX • CDX Vàng • Coinglass & Cá Voi</p>
                 </div>
             </div>
 
@@ -554,7 +558,6 @@
             return 'NEUTRAL';
         }
 
-        // Tạo dữ liệu nến khởi tạo mượt mà để biểu đồ và giá chạy tức thì ngay khi mở app
         function generateFallbackCandles(count = 75, assetKey = state.asset) {
             const cfg = ASSETS[assetKey] || ASSETS.BTC;
             const candles = [];
@@ -584,7 +587,6 @@
             return candles;
         }
 
-        // Đánh giá xu hướng (LONG / SHORT / WAIT) từ chuỗi nến
         function evaluateCandlesDirection(candles) {
             if (!candles || candles.length < 15) return 'WAIT';
             const closes = candles.map(c => c.close);
@@ -600,7 +602,6 @@
             return 'WAIT';
         }
 
-        // Chuyển đổi giữa 2 chế độ: Chắc chắn (STRICT) & Chủ động Săn kèo (ACTIVE)
         function setTradingMode(mode) {
             state.tradingMode = mode;
             const strictBtn = document.getElementById('mode-strict-btn');
@@ -622,7 +623,6 @@
             drawChart();
         }
 
-        // Mở khóa kèo hiện tại và quét lại cấu trúc giá mới nhất
         function resetLockedSignal(logAction = true) {
             state.lockedTrade = null;
             state.lastSignal = 'WAIT';
@@ -635,7 +635,6 @@
             }
         }
 
-        // Tính điểm vào Limit tổ chức & SL cấu trúc Swing (không bị nhảy theo tick giá lẻ)
         function computeProTradeLevels(candles, direction, price, ema20, vwap, atr) {
             const lookback = candles.slice(-14);
             const swingLow = Math.min(...lookback.map(c => c.low));
@@ -644,7 +643,6 @@
             const safeAtr = Math.max(atr, price * 0.002);
 
             if (direction === 'SHORT') {
-                // Nếu giá đang nằm sát vùng EMA20/VWAP hoặc vừa quét râu thanh lý Short thì khớp ngay Market; nếu đã rơi xa thì kê Limit đón nhịp hồi lên EMA20
                 const isNearZone = (Math.abs(price - valueZone) <= safeAtr * 0.55 && price <= valueZone * 1.004) || state.liquidation.sweepStatus === 'SHORT_SWEEP_REVERSAL';
                 const entry = isNearZone ? price : Math.max(valueZone, Math.min(ema20, vwap));
                 const rawSl = Math.max(swingHigh + safeAtr * 0.35, entry + safeAtr * 1.15);
@@ -660,7 +658,6 @@
                     distPct: Math.abs((entry - price) / price) * 100
                 };
             } else {
-                // Nếu giá đang nằm sát vùng EMA20/VWAP hoặc vừa quét râu thanh lý Long thì khớp ngay Market; nếu đã tăng xa thì kê Limit đón nhịp hồi về EMA20
                 const isNearZone = (Math.abs(price - valueZone) <= safeAtr * 0.55 && price >= valueZone * 0.996) || state.liquidation.sweepStatus === 'LONG_SWEEP_REVERSAL';
                 const entry = isNearZone ? price : Math.min(valueZone, Math.max(ema20, vwap));
                 const rawSl = Math.min(swingLow - safeAtr * 0.35, entry - safeAtr * 1.15);
@@ -769,7 +766,6 @@
             const intervalMap = { '5m': '5m', '15m': '15m', '1h': '1h', '4h': '4h', '1d': '1d', '1w': '1w', '1M': '1M' };
             const apiInterval = intervalMap[state.timeframe] || '15m';
 
-            // Thử BingX trước, dự phòng Binance Futures
             const bxTickerUrl = `https://open-api.bingx.com/openApi/swap/v2/quote/ticker?symbol=${cfg.bingxSymbol}`;
             const bxKlinesUrl = `https://open-api.bingx.com/openApi/swap/v3/quote/klines?symbol=${cfg.bingxSymbol}&interval=${apiInterval}&limit=80`;
             const bnTickerUrl = `https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=${cfg.binanceFuturesSymbol}`;
@@ -887,7 +883,6 @@
             state.liquidation.long24h = longLiq * 1e6;
             state.liquidation.short24h = shortLiq * 1e6;
 
-            // Nhận diện quét thanh lý Coinglass + Lệnh mở Cá voi trên 3 nến gần nhất
             const recent = state.candles.slice(-3);
             const lastCandle = recent[recent.length - 1] || { open: p, high: p, low: p, close: p };
             const prevCandle = recent[recent.length - 2] || lastCandle;
@@ -912,7 +907,6 @@
                 state.liquidation.sweepLabel = 'Cân bằng thanh khoản';
             }
 
-            // Tính vị thế lệnh mở của Cá voi (Whale Open Interest & Net Flow)
             const closes = state.candles.map(c => c.close);
             const ema20Arr = calcEMA(closes, Math.min(20, closes.length));
             const ema20 = ema20Arr[ema20Arr.length - 1] || p;
@@ -977,7 +971,6 @@
             const priceEl = document.getElementById('live-price');
             if (priceEl) priceEl.textContent = formatPrice(state.currentPrice);
 
-            // Cập nhật nhanh OHLC thanh trên biểu đồ
             document.getElementById('ohlc-o').textContent = formatPrice(last.open);
             document.getElementById('ohlc-h').textContent = formatPrice(last.high);
             document.getElementById('ohlc-l').textContent = formatPrice(last.low);
@@ -1032,7 +1025,6 @@
 
             const closedCandle = state.candles[state.candles.length - 2] || state.candles[state.candles.length - 1];
             const prevClosedCandle = state.candles[state.candles.length - 3] || closedCandle;
-            const liveCandle = state.candles[state.candles.length - 1];
 
             const closedRange = Math.max(1e-8, closedCandle.high - closedCandle.low);
             const closedBodyRatio = Math.abs(closedCandle.close - closedCandle.open) / closedRange;
@@ -1093,7 +1085,6 @@
                 }
             }
 
-            // Hợp lưu Dữ liệu Thanh lý Coinglass + Lệnh mở Cá voi (Whale Smart Money)
             if (state.whale.actionBias === 'LONG' && effectiveBias === 'LONG') {
                 score += state.whale.isAbsorption ? 18 : 11;
                 reasons.push({
@@ -1189,7 +1180,6 @@
                 signal = 'SHORT';
             }
 
-            const slMult = isSniperPullback ? 1.25 : 1.55;
             const proLevels = computeProTradeLevels(state.candles, effectiveBias === 'SHORT' ? 'SHORT' : 'LONG', price, ema20, vwap, atr);
             const entry = proLevels.entry;
             const sl = proLevels.sl;
@@ -1370,11 +1360,9 @@
             const allCloses = state.candles.map(c => c.close);
             const ema20All = calcEMA(allCloses, 20);
             const ema50All = calcEMA(allCloses, 50);
-            const vwapAll = calcRollingVWAP(state.candles, 30);
 
             const ema20 = ema20All.slice(-visibleCount);
             const ema50 = ema50All.slice(-visibleCount);
-            const vwap = vwapAll.slice(-visibleCount);
 
             const padLeft = 10, padRight = 68, padTop = 34, padBottom = 24;
             const chartW = width - padLeft - padRight;
@@ -1396,7 +1384,6 @@
 
             const priceToY = (p) => padTop + ((maxP - p) / totalRange) * chartH;
 
-            // Grid
             ctx.strokeStyle = 'rgba(30, 38, 56, 0.7)';
             ctx.lineWidth = 1;
             ctx.font = '10px JetBrains Mono';
@@ -1411,7 +1398,6 @@
                 ctx.fillText(formatPrice(labelPrice).replace('$', ''), width - padRight + 5, y + 3);
             }
 
-            // Candlesticks
             const stepX = chartW / candles.length;
             const candleW = Math.max(3, stepX * 0.62);
             candles.forEach((c, idx) => {
@@ -1434,7 +1420,6 @@
                 ctx.fillRect(x - candleW / 2, bodyTop, candleW, bodyH);
             });
 
-            // Indicator Lines helper
             const drawLine = (arr, color, dashed = false) => {
                 ctx.save();
                 ctx.strokeStyle = color;
@@ -1453,7 +1438,7 @@
 
             drawLine(ema20, '#FBBF24', false);
             drawLine(ema50, '#A855F7', false);
-            // Signal Lines (Entry Limit / TP1 / SL)
+
             if (state.signalLevels) {
                 const drawLevel = (p, color, label, isSolid = false) => {
                     const y = priceToY(p);
@@ -1476,7 +1461,6 @@
                 drawLevel(state.signalLevels.sl, '#F6465D', 'SL');
             }
 
-            // Coinglass Liquidation Clusters on Chart
             if (state.liquidation && state.liquidation.shortLiqCluster > 0) {
                 const drawLiqZone = (p, color, label) => {
                     const y = priceToY(p);
@@ -1493,7 +1477,6 @@
                 drawLiqZone(state.liquidation.longLiqCluster, 'rgba(245, 158, 11, 0.14)', 'LIQ LONG CLUSTER');
             }
 
-            // Live Price Tag on Right Axis
             const liveY = priceToY(state.currentPrice);
             if (liveY >= padTop && liveY <= padTop + chartH) {
                 ctx.save();
@@ -1620,7 +1603,6 @@
             });
             state.candles = generateFallbackCandles(75, state.asset);
             state.currentPrice = state.candles[state.candles.length - 1].close;
-            // Giữ nguyên kèo đang khóa (Entry/SL/TP) không bị nhảy giá khi đổi khung giờ
             if (state.lockedTrade && state.lockedTrade.asset === state.asset) {
                 renderLockedTradeUI();
             } else {
