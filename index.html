@@ -80,7 +80,7 @@
                             <i data-lucide="external-link" class="w-2.5 h-2.5"></i>
                         </a>
                     </div>
-                    <p class="text-[11px] text-slate-400">Hợp đồng BingX • CDX Vàng • Coinglass & Cá Voi</p>
+                    <p class="text-[11px] text-slate-400">Hợp đồng BingX • CDX Vàng • Chống Đu Đỉnh / Bán Đáy</p>
                 </div>
             </div>
 
@@ -145,11 +145,11 @@
 
             <div class="glass-card rounded-2xl p-3.5">
                 <div class="flex items-center justify-between text-xs text-slate-400">
-                    <span>Nam Châm Thanh Lý (LIQ)</span>
+                    <span>Vùng Quét Thanh Lý</span>
                     <i data-lucide="zap" class="w-3.5 h-3.5 text-rose-400"></i>
                 </div>
-                <div id="liq-total-val" class="font-mono text-sm sm:text-base font-extrabold text-amber-300 mt-1">🧲 HÚT SHORT (+0.8%)</div>
-                <div id="liq-bias-hint" class="text-[11px] text-slate-300 mt-0.5">Short trên • Long dưới</div>
+                <div id="liq-total-val" class="font-mono text-sm sm:text-base font-extrabold text-amber-300 mt-1">S: +0.8% • L: -0.8%</div>
+                <div id="liq-bias-hint" class="text-[11px] text-slate-300 mt-0.5">Cảnh báo giật râu 2 đầu</div>
             </div>
 
             <div class="glass-card rounded-2xl p-3.5">
@@ -367,7 +367,7 @@
                     <div class="mt-2.5 p-2.5 rounded-xl bg-slate-900/95 border border-emerald-500/30 flex items-center justify-between gap-2 text-xs">
                         <div>
                             <span class="text-[10px] text-slate-400 block">CHIẾN THUẬT KHỚP SÀN BINGX</span>
-                            <span id="execution-mode-badge" class="font-mono font-extrabold text-bullGreen">⚡ KHỚP MARKET NGAY (ĐỘNG LƯỢNG MẠNH)</span>
+                            <span id="execution-mode-badge" class="font-mono font-extrabold text-bullGreen">🎯 KÊ LIMIT TẠI VÙNG CÂN BẰNG</span>
                         </div>
                         <div class="text-right font-mono">
                             <span class="text-[10px] text-slate-400 block">ĐÒN BẨY GỢI Ý</span>
@@ -598,9 +598,9 @@
                 isSweepingLong: false
             },
             confluence: {
-                macro: { dir: 'WAIT' },
-                structure: { dir: 'WAIT' },
-                trigger: { dir: 'WAIT' },
+                macro: { dir: 'WAIT', loaded: false },
+                structure: { dir: 'WAIT', loaded: false },
+                trigger: { dir: 'WAIT', loaded: false },
                 alignedCount: 0,
                 recommendedTf: '1h'
             }
@@ -747,18 +747,19 @@
             const swingHigh = Math.max(...recent.slice(0, -1).map(c => c.high));
             const swingLow = Math.min(...recent.slice(0, -1).map(c => c.low));
 
-            const shortClusterPrice = Math.max(swingHigh * 1.002, price * 1.006);
-            const longClusterPrice = Math.min(swingLow * 0.998, price * 0.994);
+            const shortClusterPrice = Math.max(swingHigh * 1.002, price * 1.005);
+            const longClusterPrice = Math.min(swingLow * 0.998, price * 0.995);
             const distShortPct = price > 0 ? ((shortClusterPrice - price) / price) * 100 : 0.8;
             const distLongPct = price > 0 ? ((price - longClusterPrice) / price) * 100 : 0.8;
 
             const lastCandle = recent[recent.length - 1];
-            const isSweepingShort = lastCandle.high >= swingHigh && lastCandle.close < swingHigh;
-            const isSweepingLong = lastCandle.low <= swingLow && lastCandle.close > swingLow;
+            const prevCandle = recent[recent.length - 2];
+            const isSweepingShort = (lastCandle.high >= swingHigh && lastCandle.close < swingHigh) || (prevCandle.high >= swingHigh && prevCandle.close < swingHigh);
+            const isSweepingLong = (lastCandle.low <= swingLow && lastCandle.close > swingLow) || (prevCandle.low <= swingLow && prevCandle.close > swingLow);
 
             let magnetDirection = 'NEUTRAL';
-            if (distShortPct <= 1.2 && distShortPct < distLongPct * 0.85) magnetDirection = 'SHORT_MAGNET';
-            else if (distLongPct <= 1.2 && distLongPct < distShortPct * 0.85) magnetDirection = 'LONG_MAGNET';
+            if (distShortPct <= 0.85 && distShortPct < distLongPct * 0.85) magnetDirection = 'SHORT_MAGNET';
+            else if (distLongPct <= 0.85 && distLongPct < distShortPct * 0.85) magnetDirection = 'LONG_MAGNET';
 
             state.liqMetrics = {
                 shortClusterPrice,
@@ -775,15 +776,15 @@
             const liqValEl = document.getElementById('liq-total-val');
             const liqHintEl = document.getElementById('liq-bias-hint');
             if (liqValEl && liqHintEl) {
-                if (magnetDirection === 'SHORT_MAGNET') {
-                    liqValEl.textContent = `🧲 HÚT SHORT (+${distShortPct.toFixed(2)}%)`;
-                    liqValEl.className = 'font-mono text-sm sm:text-base font-extrabold text-bullGreen mt-1';
-                } else if (magnetDirection === 'LONG_MAGNET') {
-                    liqValEl.textContent = `🧲 HÚT LONG (-${distLongPct.toFixed(2)}%)`;
-                    liqValEl.className = 'font-mono text-sm sm:text-base font-extrabold text-bearRed mt-1';
+                if (isSweepingLong || magnetDirection === 'LONG_MAGNET') {
+                    liqValEl.textContent = `⚠️ SÁT ĐÁY LIQ LONG (-${distLongPct.toFixed(2)}%)`;
+                    liqValEl.className = 'font-mono text-xs sm:text-sm font-extrabold text-amber-300 mt-1';
+                } else if (isSweepingShort || magnetDirection === 'SHORT_MAGNET') {
+                    liqValEl.textContent = `⚠️ SÁT ĐỈNH LIQ SHORT (+${distShortPct.toFixed(2)}%)`;
+                    liqValEl.className = 'font-mono text-xs sm:text-sm font-extrabold text-amber-300 mt-1';
                 } else {
                     liqValEl.textContent = `S: +${distShortPct.toFixed(1)}% • L: -${distLongPct.toFixed(1)}%`;
-                    liqValEl.className = 'font-mono text-sm sm:text-base font-extrabold text-amber-300 mt-1';
+                    liqValEl.className = 'font-mono text-sm sm:text-base font-extrabold text-slate-200 mt-1';
                 }
                 liqHintEl.textContent = `Short: ${formatPrice(shortClusterPrice)} • Long: ${formatPrice(longClusterPrice)}`;
             }
@@ -802,7 +803,7 @@
             }
             if (whaleHintEl) {
                 whaleHintEl.textContent = state.whale.isAbsorption
-                    ? '🛡️ Phát hiện Cá voi hấp thụ đáy!'
+                    ? '🛡️ Cá voi hấp thụ đáy (Cấm đuổi SHORT!)'
                     : (longPct >= 55 ? 'Cá voi ưu tiên mở vị thế LONG' : longPct <= 45 ? 'Cá voi ưu tiên mở vị thế SHORT' : 'Dòng tiền tổ chức cân bằng');
             }
 
@@ -1047,14 +1048,19 @@
                 fetchJsonWithTimeout(`https://fapi.binance.com/fapi/v1/klines?symbol=${sym}&interval=15m&limit=55`, 2800)
             ]);
 
-            const parseK = (arr) => Array.isArray(arr) ? arr.map(k => ({ open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5] })) : null;
-            const d4h = parseK(k4h) ? evaluateCandlesDirection(parseK(k4h)) : evaluateCandlesDirection(state.candles);
-            const d1h = parseK(k1h) ? evaluateCandlesDirection(parseK(k1h)) : evaluateCandlesDirection(state.candles);
-            const d15m = parseK(k15m) ? evaluateCandlesDirection(parseK(k15m)) : evaluateCandlesDirection(state.candles);
+            const parseK = (arr) => Array.isArray(arr) && arr.length >= 20 ? arr.map(k => ({ open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5] })) : null;
+            const c4h = parseK(k4h);
+            const c1h = parseK(k1h);
+            const c15m = parseK(k15m);
 
-            state.confluence.macro.dir = d4h;
-            state.confluence.structure.dir = d1h;
-            state.confluence.trigger.dir = d15m;
+            // Prevent fake 3/3 confluence when an API request fails
+            const d4h = c4h ? evaluateCandlesDirection(c4h) : 'WAIT';
+            const d1h = c1h ? evaluateCandlesDirection(c1h) : 'WAIT';
+            const d15m = c15m ? evaluateCandlesDirection(c15m) : 'WAIT';
+
+            state.confluence.macro = { dir: d4h, loaded: !!c4h };
+            state.confluence.structure = { dir: d1h, loaded: !!c1h };
+            state.confluence.trigger = { dir: d15m, loaded: !!c15m };
 
             const dirs = [d4h, d1h, d15m].filter(d => d !== 'WAIT');
             const longCnt = dirs.filter(d => d === 'LONG').length;
@@ -1062,11 +1068,15 @@
             state.confluence.alignedCount = Math.max(longCnt, shortCnt);
             state.confluence.recommendedTf = d1h !== 'WAIT' ? '1h' : d4h !== 'WAIT' ? '4h' : '15m';
 
-            const renderTier = (dirId, dotId, dir) => {
+            const renderTier = (dirId, dotId, dir, loaded) => {
                 const el = document.getElementById(dirId);
                 const dot = document.getElementById(dotId);
                 if (!el || !dot) return;
-                if (dir === 'LONG') {
+                if (!loaded) {
+                    el.textContent = 'ĐANG TẢI...';
+                    el.className = 'font-mono text-xs font-extrabold text-slate-400';
+                    dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-600';
+                } else if (dir === 'LONG') {
                     el.textContent = 'TĂNG (LONG)';
                     el.className = 'font-mono text-xs font-extrabold text-bullGreen';
                     dot.className = 'w-2.5 h-2.5 rounded-full bg-bullGreen';
@@ -1081,9 +1091,9 @@
                 }
             };
 
-            renderTier('tier-macro-dir', 'tier-macro-dot', d4h);
-            renderTier('tier-struct-dir', 'tier-struct-dot', d1h);
-            renderTier('tier-trigger-dir', 'tier-trigger-dot', d15m);
+            renderTier('tier-macro-dir', 'tier-macro-dot', d4h, !!c4h);
+            renderTier('tier-struct-dir', 'tier-struct-dot', d1h, !!c1h);
+            renderTier('tier-trigger-dir', 'tier-trigger-dot', d15m, !!c15m);
 
             const levEl = document.getElementById('alloc-lev');
             if (levEl) levEl.textContent = `${state.confluence.alignedCount}/3`;
@@ -1159,9 +1169,9 @@
         }
 
         // =========================================================================
-        // 7. SIGNAL ENGINE (HIGHER-TIMEFRAME TREND GUARD + ALL ASSETS UNIFIED)
+        // 7. SIGNAL ENGINE (ANTI-BOTTOM SHORT & ANTI-TOP LONG PROTECTION)
         // =========================================================================
-        function computeProTradeLevels(direction, price, ema20, vwap, atr, isActiveMode) {
+        function computeProTradeLevels(direction, price, ema20, vwap, atr, isActiveMode, forceLimit = false) {
             const safeAtr = Math.max(atr, price * 0.004);
             const isLong = direction === 'LONG';
             const balanceZone = (ema20 + vwap) / 2;
@@ -1171,7 +1181,7 @@
             let entry = balanceZone;
 
             if (isLong) {
-                if (distToZone <= safeAtr * 0.55 || (isActiveMode && price >= ema20)) {
+                if (!forceLimit && (distToZone <= safeAtr * 0.45 || (isActiveMode && price >= ema20 && distToZone <= safeAtr * 0.85))) {
                     entryType = 'MARKET';
                     entry = price;
                 } else {
@@ -1183,7 +1193,7 @@
                 const tp2 = entry + risk * 2.5;
                 return { direction, entryType, entry, sl, tp1, tp2 };
             } else {
-                if (distToZone <= safeAtr * 0.55 || (isActiveMode && price <= ema20)) {
+                if (!forceLimit && (distToZone <= safeAtr * 0.45 || (isActiveMode && price <= ema20 && distToZone <= safeAtr * 0.85))) {
                     entryType = 'MARKET';
                     entry = price;
                 } else {
@@ -1238,6 +1248,24 @@
             if (!state.lockedTrade || state.lockedTrade.asset !== state.asset) return;
             const lt = state.lockedTrade;
             const p = state.currentPrice;
+
+            // Auto-unlock if market structure sharply reverses above/below EMA20 & VWAP
+            if (state.candles && state.candles.length >= 20) {
+                const closes = state.candles.map(c => c.close);
+                const e20 = calcEMA(closes, 20).pop();
+                const vw = calcRollingVWAP(state.candles, 24).pop();
+                if (lt.direction === 'SHORT' && p > e20 * 1.002 && p > vw * 1.002) {
+                    addLog(`⚠️ ${ASSETS[state.asset].shortLabel} đảo chiều vượt cả EMA20 & VWAP — Tự động mở khóa kèo SHORT cũ!`, 'bull');
+                    resetLockedSignal(false);
+                    return;
+                }
+                if (lt.direction === 'LONG' && p < e20 * 0.998 && p < vw * 0.998) {
+                    addLog(`⚠️ ${ASSETS[state.asset].shortLabel} gãy thủng cả EMA20 & VWAP — Tự động mở khóa kèo LONG cũ!`, 'bear');
+                    resetLockedSignal(false);
+                    return;
+                }
+            }
+
             if (lt.direction === 'LONG') {
                 if (p <= lt.sl) {
                     addLog(`🛑 ${ASSETS[state.asset].shortLabel} chạm SL (${formatPrice(lt.sl)}) — Tự động mở khóa quét kèo mới.`, 'bear');
@@ -1321,8 +1349,8 @@
             const vwap = vwapArr[vwapArr.length - 1];
 
             const liveCandle = state.candles[state.candles.length - 1];
-            const isLiveGreen = price > liveCandle.open * 1.0002;
-            const isLiveRed = price < liveCandle.open * 0.9998;
+            const isLiveGreen = price > liveCandle.open * 1.00015;
+            const isLiveRed = price < liveCandle.open * 0.99985;
 
             const closedCandle = state.candles[state.candles.length - 2];
             const closedBull = closedCandle.close >= closedCandle.open;
@@ -1339,7 +1367,7 @@
             const buyPressurePct = Math.min(82, Math.max(18, Math.round(whaleRawLong)));
             state.whale.longPct = buyPressurePct;
             state.whale.shortPct = 100 - buyPressurePct;
-            state.whale.isAbsorption = (price < ema20 && lowerWickRatio >= 0.38 && volRatio >= 1.2);
+            state.whale.isAbsorption = (price < ema20 && (lowerWickRatio >= 0.34 || rsi <= 34));
             const whaleVolEst = Math.max(8, Math.round((state.openInterest / 1e8) * (1.8 + volRatio * 1.4)));
             state.whale.netFlowUsd = whaleVolEst * 1e6;
             updateTopFlowMetrics(buyPressurePct, price >= vwap, whaleVolEst);
@@ -1353,9 +1381,13 @@
             const emaSpreadAtr = atr > 0 ? Math.abs(ema20 - ema50) / atr : 0;
             const isChoppyMarket = emaSpreadAtr < 0.16 && Math.abs(price - vwap) < atr * 0.22;
 
+            // STRICT ANTI-CHASE / ANTI-BOTTOM SHORT & ANTI-TOP LONG PROTECTION
             const distToEma20Atr = atr > 0 ? Math.abs(price - ema20) / atr : 0;
-            const maxStretch = isActiveMode ? 3.2 : 2.1;
-            const isOverextended = distToEma20Atr > maxStretch;
+            const maxMarketStretchAtr = isActiveMode ? 1.35 : 1.05;
+            const isStretchedAwayFromEma = distToEma20Atr > maxMarketStretchAtr;
+
+            const isOversoldBottom = rsi <= 34 || liq.isSweepingLong || liq.distLongPct <= 0.55 || state.whale.isAbsorption;
+            const isOverboughtTop = rsi >= 68 || liq.isSweepingShort || liq.distShortPct <= 0.55;
 
             const c3Ago = state.candles[Math.max(0, state.candles.length - 4)] || closedCandle;
             const shortTermMomentumPct = c3Ago.close > 0 ? ((price - c3Ago.close) / c3Ago.close) * 100 : 0;
@@ -1363,13 +1395,13 @@
             const isConfirmedBelowLevels = price < ema20 && price < vwap;
             const isConfirmedAboveLevels = price > ema20 && price > vwap;
 
-            const hasStrongLowerSweep = lowerWickRatio >= 0.38 || state.whale.isAbsorption;
-            const isSharpUpwardSpike = isLiveGreen || shortTermMomentumPct >= 0.45 || state.fundingRate <= -0.00025;
-            const blockShortReversal = !isConfirmedBelowLevels || hasStrongLowerSweep || isSharpUpwardSpike;
+            const hasStrongLowerSweep = lowerWickRatio >= 0.34 || state.whale.isAbsorption;
+            const isSharpUpwardSpike = isLiveGreen || shortTermMomentumPct >= 0.35 || state.fundingRate <= -0.0002;
+            const blockShortReversal = !isConfirmedBelowLevels || hasStrongLowerSweep || isSharpUpwardSpike || isOversoldBottom || isStretchedAwayFromEma;
 
-            const hasStrongUpperReject = upperWickRatio >= 0.38;
-            const isSharpDownwardDrop = isLiveRed || shortTermMomentumPct <= -0.45 || state.fundingRate >= 0.00055;
-            const blockLongTrap = !isConfirmedAboveLevels || hasStrongUpperReject || isSharpDownwardDrop;
+            const hasStrongUpperReject = upperWickRatio >= 0.34;
+            const isSharpDownwardDrop = isLiveRed || shortTermMomentumPct <= -0.35 || state.fundingRate >= 0.0005;
+            const blockLongTrap = !isConfirmedAboveLevels || hasStrongUpperReject || isSharpDownwardDrop || isOverboughtTop || isStretchedAwayFromEma;
 
             // Higher-Timeframe Trend Guard (1H & 4H)
             const d1h = state.confluence.structure.dir;
@@ -1391,8 +1423,18 @@
 
             let score = 0;
             const reasons = [];
-            const canActiveOverrideLong = isActiveMode && isConfirmedAboveLevels && !isLiveRed && !hasStrongUpperReject;
-            const canActiveOverrideShort = isActiveMode && isConfirmedBelowLevels && !isLiveGreen && !hasStrongLowerSweep;
+            const canActiveOverrideLong = isActiveMode && isConfirmedAboveLevels && !isLiveRed && !hasStrongUpperReject && !isOverboughtTop && !isStretchedAwayFromEma;
+            const canActiveOverrideShort = isActiveMode && isConfirmedBelowLevels && !isLiveGreen && !hasStrongLowerSweep && !isOversoldBottom && !isStretchedAwayFromEma;
+
+            if (isOversoldBottom && effectiveBias === 'SHORT') {
+                score += 22;
+                reasons.push({ text: `🛑 CHỐNG BÁN ĐÁY (Anti-Bottom): Giá đã rơi sát đáy thanh lý LIQ LONG / RSI thấp (${rsi.toFixed(0)}) — Cấm đuổi SHORT Market, chỉ kê Limit hồi về EMA20!`, type: 'bull' });
+            } else if (isOverboughtTop && effectiveBias === 'LONG') {
+                score -= 22;
+                reasons.push({ text: `🛑 CHỐNG ĐU ĐỈNH (Anti-Top): Giá đã chạm sát đỉnh thanh lý LIQ SHORT / RSI cao (${rsi.toFixed(0)}) — Cấm đuổi LONG Market, chỉ kê Limit hồi về EMA20!`, type: 'bear' });
+            } else if (isStretchedAwayFromEma) {
+                reasons.push({ text: `⚠️ Giá đang chạy xa EMA20 (${distToEma20Atr.toFixed(2)} ATR) — Khóa vào Market đuổi giá, chuyển sang kê Limit chờ hồi!`, type: 'info' });
+            }
 
             if (blockCounterHtfLong) {
                 score -= 18;
@@ -1408,27 +1450,19 @@
 
             if (effectiveBias === 'LONG' && price >= ema20) {
                 if (blockLongTrap && !canActiveOverrideLong) {
-                    reasons.push({ text: `🛡️ Khóa LONG chống xả ngược (Nến đang đỏ / Chưa vượt hẳn VWAP / Râu trên xả dài)`, type: 'bear' });
+                    reasons.push({ text: `🛡️ Khóa LONG Market chống giật ngược — Đợi hồi về vùng cân bằng EMA20 (${formatPrice(ema20)})`, type: 'bear' });
                 } else {
                     score += 26;
                     if (structure === 'BULL_HH_HL') score += 8;
-                    if (blockLongTrap && canActiveOverrideLong) {
-                        reasons.push({ text: `⚡ Chủ động Mở Khóa LONG: Giá giữ trên EMA20 (${formatPrice(ema20)}) & VWAP, nến không đỏ`, type: 'bull' });
-                    } else {
-                        reasons.push({ text: `Giá giữ vững trên EMA20 (${formatPrice(ema20)}) & VWAP, nến chạy thuận chiều tăng`, type: 'bull' });
-                    }
+                    reasons.push({ text: `Giá giữ vững trên EMA20 (${formatPrice(ema20)}) & VWAP trong vùng vào đẹp, nến thuận chiều tăng`, type: 'bull' });
                 }
             } else if (effectiveBias === 'SHORT' && price <= ema20) {
                 if (blockShortReversal && !canActiveOverrideShort) {
-                    reasons.push({ text: `🛡️ Khóa SHORT chống giật ngược (Nến đang chạy xanh lên / Râu dưới đỡ đáy / Funding âm sâu)`, type: 'bull' });
+                    reasons.push({ text: `🛡️ Khóa SHORT Market chống bật ngược từ đáy — Đợi hồi lên vùng cản EMA20 (${formatPrice(ema20)})`, type: 'bull' });
                 } else {
                     score -= 26;
                     if (structure === 'BEAR_LH_LL') score -= 8;
-                    if (blockShortReversal && canActiveOverrideShort) {
-                        reasons.push({ text: `⚡ Chủ động Mở Khóa SHORT: Giá nằm dưới cả EMA20 (${formatPrice(ema20)}) & VWAP, nến không xanh`, type: 'bear' });
-                    } else {
-                        reasons.push({ text: `Giá nằm dưới cả EMA20 (${formatPrice(ema20)}) & VWAP (${formatPrice(vwap)}), nến chạy thuận chiều giảm`, type: 'bear' });
-                    }
+                    reasons.push({ text: `Giá nằm dưới cả EMA20 (${formatPrice(ema20)}) & VWAP (${formatPrice(vwap)}) trong vùng vào đẹp, nến thuận chiều giảm`, type: 'bear' });
                 }
             } else if (isLiveGreen) {
                 reasons.push({ text: `🟢 Nến hiện tại đang chạy xanh lên — Khóa chiều SHORT, chờ vượt hẳn EMA20/VWAP để đánh LONG`, type: 'bull' });
@@ -1459,18 +1493,13 @@
                 reasons.push({ text: `🐋 Cá voi mở ${state.whale.shortPct}% vị thế SHORT (~$${Math.round(state.whale.netFlowUsd / 1e6)}M) đè giá`, type: 'bear' });
             }
 
-            if (liq.isSweepingShort) {
-                score -= 10;
-                reasons.push({ text: `⚡ Vừa giật râu quét cụm LIQ SHORT (${formatPrice(liq.shortClusterPrice)}) — Cảnh giác đảo chiều SHORT`, type: 'bear' });
-            } else if (liq.isSweepingLong) {
-                score += 10;
-                reasons.push({ text: `⚡ Vừa rút chân quét cụm LIQ LONG (${formatPrice(liq.longClusterPrice)}) — Tín hiệu bật LONG`, type: 'bull' });
-            } else if (liq.magnetDirection === 'SHORT_MAGNET') {
-                score += 8;
-                reasons.push({ text: `🧲 Nam châm hút thanh lý: Giá cách cụm LIQ SHORT (${formatPrice(liq.shortClusterPrice)}) chỉ +${liq.distShortPct.toFixed(2)}% → Dễ hút lên quét SHORT`, type: 'bull' });
-            } else if (liq.magnetDirection === 'LONG_MAGNET') {
-                score -= 8;
-                reasons.push({ text: `🧲 Nam châm hút thanh lý: Giá cách cụm LIQ LONG (${formatPrice(liq.longClusterPrice)}) chỉ -${liq.distLongPct.toFixed(2)}% → Dễ hút xuống quét LONG`, type: 'bear' });
+            // Reversal warning near Liquidation clusters (never chase into a sweep!)
+            if (liq.isSweepingShort || liq.distShortPct <= 0.55) {
+                score -= 12;
+                reasons.push({ text: `⚡ Giá đang sát/quét đỉnh LIQ SHORT (${formatPrice(liq.shortClusterPrice)}) — Dễ giật râu đảo chiều xuống!`, type: 'bear' });
+            } else if (liq.isSweepingLong || liq.distLongPct <= 0.55) {
+                score += 12;
+                reasons.push({ text: `⚡ Giá đang sát/quét đáy LIQ LONG (${formatPrice(liq.longClusterPrice)}) — Dễ rút chân bật ngược lên LONG!`, type: 'bull' });
             }
 
             const macroSc = US_MACRO_SCENARIOS[state.macroScenario] || US_MACRO_SCENARIOS.NEUTRAL_SYNC;
@@ -1483,7 +1512,7 @@
                 reasons.push({ text: `🇺🇸 Vĩ mô Mỹ (${macroSc.key}) gây áp lực SHORT (-${macroSc.scoreBoost}đ)`, type: 'bear' });
             }
 
-            const scoreThreshold = isActiveMode ? 26 : 38;
+            const scoreThreshold = isActiveMode ? 28 : 38;
             let signal = 'WAIT';
             if (
                 !blockCounterHtfLong &&
@@ -1491,14 +1520,15 @@
                 !isLiveRed &&
                 (!blockLongTrap || canActiveOverrideLong) &&
                 (!isChoppyMarket || isActiveMode) &&
-                !isOverextended &&
+                !isStretchedAwayFromEma &&
+                !isOverboughtTop &&
                 score >= scoreThreshold &&
                 price >= ema20 * 0.9992 &&
                 price >= vwap * 0.9992 &&
                 (isActiveMode || closedBull) &&
-                upperWickRatio < 0.38 &&
+                upperWickRatio < 0.34 &&
                 rsi >= 42 &&
-                rsi <= 78
+                rsi <= 67
             ) {
                 signal = 'LONG';
             } else if (
@@ -1507,13 +1537,14 @@
                 !isLiveGreen &&
                 (!blockShortReversal || canActiveOverrideShort) &&
                 (!isChoppyMarket || isActiveMode) &&
-                !isOverextended &&
+                !isStretchedAwayFromEma &&
+                !isOversoldBottom &&
                 score <= -scoreThreshold &&
                 price <= ema20 * 1.0005 &&
                 price <= vwap * 1.0005 &&
                 (isActiveMode || closedBear) &&
-                lowerWickRatio < 0.38 &&
-                rsi >= 22 &&
+                lowerWickRatio < 0.34 &&
+                rsi >= 35 &&
                 rsi <= 58
             ) {
                 signal = 'SHORT';
@@ -1525,27 +1556,20 @@
             const isBoth15m1hBear = d15 === 'SHORT' && d1h === 'SHORT';
 
             let planDir = signal;
-            let hasValidLimitPlan = true;
             if (planDir === 'WAIT') {
-                if (blockCounterHtfLong) {
-                    planDir = 'SHORT';
-                } else if (blockCounterHtfShort) {
-                    planDir = 'LONG';
-                } else if (isConfirmedAboveLevels || isBoth15m1hBull || chartDir === 'LONG') {
-                    planDir = 'LONG';
-                } else if (isConfirmedBelowLevels || isBoth15m1hBear || chartDir === 'SHORT') {
-                    planDir = 'SHORT';
-                } else if (isLiveGreen && !isLiveRed) {
-                    planDir = 'LONG';
-                } else if (isLiveRed && !isLiveGreen) {
-                    planDir = 'SHORT';
-                } else {
-                    planDir = score >= 0 ? 'LONG' : 'SHORT';
-                    if (blockLongTrap && blockShortReversal) hasValidLimitPlan = false;
-                }
+                if (blockCounterHtfLong) planDir = 'SHORT';
+                else if (blockCounterHtfShort) planDir = 'LONG';
+                else if (isOversoldBottom) planDir = 'LONG';
+                else if (isOverboughtTop) planDir = 'SHORT';
+                else if (isConfirmedAboveLevels || isBoth15m1hBull || chartDir === 'LONG') planDir = 'LONG';
+                else if (isConfirmedBelowLevels || isBoth15m1hBear || chartDir === 'SHORT') planDir = 'SHORT';
+                else if (isLiveGreen && !isLiveRed) planDir = 'LONG';
+                else if (isLiveRed && !isLiveGreen) planDir = 'SHORT';
+                else planDir = score >= 0 ? 'LONG' : 'SHORT';
             }
 
-            const levels = computeProTradeLevels(planDir, price, ema20, vwap, atr, isActiveMode);
+            const forceLimitOrder = signal === 'WAIT' || isStretchedAwayFromEma || isOversoldBottom || isOverboughtTop;
+            const levels = computeProTradeLevels(planDir, price, ema20, vwap, atr, isActiveMode, forceLimitOrder);
             if (signal === 'WAIT') {
                 levels.entryType = 'LIMIT';
                 levels.entry = planDir === 'LONG'
@@ -1564,7 +1588,6 @@
                     levels.tp2 = levels.entry - r * 2.5;
                 }
             }
-            levels.hasValidLimitPlan = hasValidLimitPlan;
             state.activeTradeLevels = levels;
 
             document.getElementById('lvl-entry').textContent = formatPrice(levels.entry);
@@ -1580,11 +1603,11 @@
             const isMajorOrGold = state.asset === 'BTC' || state.asset === 'GOLD';
             if (execBadge) {
                 if (signal === 'WAIT') {
-                    execBadge.textContent = `⏳ CHỜ XÁC NHẬN • KÊ LIMIT ${levels.direction}`;
+                    execBadge.textContent = `⏳ CẤM ĐUỔI GIÁ • KÊ LIMIT ${levels.direction}`;
                     execBadge.className = 'font-mono font-extrabold text-amber-300';
                 } else {
                     execBadge.textContent = levels.entryType === 'MARKET'
-                        ? '⚡ KHỚP MARKET NGAY (ĐỘNG LƯỢNG MẠNH)'
+                        ? '⚡ KHỚP MARKET NGAY (ĐIỂM VÀO CHUẨN)'
                         : '🎯 KÊ LIMIT CHỜ HỒI VỀ EMA20 / VWAP';
                     execBadge.className = `font-mono font-extrabold ${levels.entryType === 'MARKET' ? 'text-bullGreen' : 'text-sky-300'}`;
                 }
@@ -1623,7 +1646,7 @@
                 }
                 if (subText) {
                     subText.textContent = isActiveMode
-                        ? 'Chế độ Săn kèo nhanh (Đã nới lỏng bộ lọc — Quản lý vốn chặt)'
+                        ? 'Chế độ Săn kèo nhanh • Đã vượt bộ lọc chống bán đáy / đu đỉnh'
                         : 'Thuận xu hướng khung lớn • Đã vượt bộ lọc chống giật ngược';
                 }
                 if (gradeBadge) {
@@ -1656,29 +1679,35 @@
                 }
                 if (actionText) {
                     actionText.className = 'text-xl sm:text-2xl font-extrabold tracking-tight text-amber-300';
-                    if (blockCounterHtfLong) {
+                    if (isOversoldBottom) {
+                        actionText.textContent = `🛑 CẤM BÁN ĐÁY [${tfUpper}] • CANH HỒI`;
+                    } else if (isOverboughtTop) {
+                        actionText.textContent = `🛑 CẤM ĐU ĐỈNH [${tfUpper}] • CANH CHỈNH`;
+                    } else if (blockCounterHtfLong) {
                         actionText.textContent = `⚠️ ${tfUpper} HỒI NGƯỢC 1H • CANH SHORT`;
                     } else if (blockCounterHtfShort) {
                         actionText.textContent = `⚠️ ${tfUpper} CHỈNH NGƯỢC 1H • CANH LONG`;
                     } else {
                         actionText.textContent = isChoppyMarket
                             ? `🚫 SIDEWAY [${tfUpper}] • ĐỨNG NGOÀI`
-                            : `⏳ CHỜ XÁC NHẬN [${tfUpper}]`;
+                            : `⏳ CHỜ HỒI VỀ LIMIT [${tfUpper}]`;
                     }
                 }
                 if (subText) {
-                    if (blockCounterHtfLong) {
+                    if (isOversoldBottom) {
+                        subText.textContent = 'Giá đã rơi sát đáy thanh lý LIQ LONG — Dễ giật ngược lên LONG, chỉ kê Limit SHORT hồi trên cao';
+                    } else if (isOverboughtTop) {
+                        subText.textContent = 'Giá đã chạm sát đỉnh thanh lý LIQ SHORT — Dễ giật râu xuống, chỉ kê Limit LONG chỉnh dưới thấp';
+                    } else if (blockCounterHtfLong) {
                         subText.textContent = 'Khung 1H đang GIẢM (SHORT) — Khóa LONG để tránh bắt dao, canh hồi lên Limit SHORT';
                     } else if (blockCounterHtfShort) {
                         subText.textContent = 'Khung 1H đang TĂNG (LONG) — Khóa SHORT để tránh bán đáy, canh chỉnh về Limit LONG';
                     } else {
-                        subText.textContent = isActiveMode
-                            ? 'Chế độ Săn kèo nhanh (Đang đợi nến đóng thuận chiều để bóp cò)'
-                            : 'Đang lọc nhiễu • Kê sẵn Limit hoặc chờ nến vượt EMA20/VWAP';
+                        subText.textContent = 'Đang lọc nhiễu • Kê sẵn Limit tại vùng EMA20 / VWAP để có vị thế đẹp nhất';
                     }
                 }
                 if (gradeBadge) {
-                    gradeBadge.textContent = (blockCounterHtfLong || blockCounterHtfShort) ? 'THEO 1H' : 'ĐANG LỌC';
+                    gradeBadge.textContent = (isOversoldBottom || isOverboughtTop) ? 'CHỐNG ĐUỔI' : 'ĐANG LỌC';
                     gradeBadge.className = 'text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-amber-300';
                 }
             }
@@ -1712,7 +1741,7 @@
                 statusEl.textContent = `🧭 KẾ HOẠCH THUẬN XU HƯỚNG (${tfLabel})`;
                 statusEl.className = 'font-mono text-[11px] font-extrabold text-amber-300';
                 const dirColor = lv.direction === 'LONG' ? 'text-bullGreen' : 'text-bearRed';
-                adviceEl.innerHTML = `1) Kê sẵn <b class="${dirColor}">Limit ${lv.direction}</b> tại <b>${formatPrice(lv.entry)}</b> (SL: ${formatPrice(lv.sl)}).<br>2) Hoặc bấm nút <b>Khung ${targetTf.toUpperCase()} ↗</b> bên phải để vào thẳng khung xu hướng chính.`;
+                adviceEl.innerHTML = `1) Kê sẵn <b class="${dirColor}">Limit ${lv.direction}</b> tại <b>${formatPrice(lv.entry)}</b> (SL: ${formatPrice(lv.sl)}).<br>2) Không đuổi lệnh Market khi giá đã chạy xa EMA20/VWAP.`;
             }
         }
 
