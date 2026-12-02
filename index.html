@@ -380,7 +380,7 @@
                         <div class="flex items-center justify-between gap-2">
                             <span id="entry-timing-status" class="font-mono text-[11px] font-extrabold text-amber-300">⏳ ĐANG TÍNH ĐIỂM VÀO</span>
                             <button id="btn-switch-rec-tf" onclick="applyRecommendedTimeframe()" class="px-2.5 py-1 rounded-lg bg-bingxBlue/25 hover:bg-bingxBlue/40 text-blue-200 border border-bingxBlue/40 font-mono text-[10px] font-bold transition">
-                                Khung 15m ↗
+                                Khung 1H ↗
                             </button>
                         </div>
                         <p id="tf-advice-text" class="text-xs leading-relaxed text-slate-300">
@@ -602,7 +602,7 @@
                 structure: { dir: 'WAIT' },
                 trigger: { dir: 'WAIT' },
                 alignedCount: 0,
-                recommendedTf: '15m'
+                recommendedTf: '1h'
             }
         };
 
@@ -1060,7 +1060,7 @@
             const longCnt = dirs.filter(d => d === 'LONG').length;
             const shortCnt = dirs.filter(d => d === 'SHORT').length;
             state.confluence.alignedCount = Math.max(longCnt, shortCnt);
-            state.confluence.recommendedTf = d15m !== 'WAIT' ? '15m' : d1h !== 'WAIT' ? '1h' : '4h';
+            state.confluence.recommendedTf = d1h !== 'WAIT' ? '1h' : d4h !== 'WAIT' ? '4h' : '15m';
 
             const renderTier = (dirId, dotId, dir) => {
                 const el = document.getElementById(dirId);
@@ -1159,7 +1159,7 @@
         }
 
         // =========================================================================
-        // 7. SIGNAL ENGINE (ALL ASSETS & ALL TIMEFRAMES UNIFIED)
+        // 7. SIGNAL ENGINE (HIGHER-TIMEFRAME TREND GUARD + ALL ASSETS UNIFIED)
         // =========================================================================
         function computeProTradeLevels(direction, price, ema20, vwap, atr, isActiveMode) {
             const safeAtr = Math.max(atr, price * 0.004);
@@ -1302,6 +1302,7 @@
 
             const isActiveMode = state.tradingMode === 'ACTIVE';
             const tfUpper = state.timeframe.toUpperCase();
+            const isShortTf = state.timeframe === '5m' || state.timeframe === '15m';
             const panelTitle = document.getElementById('panel-mode-title');
             if (panelTitle) {
                 panelTitle.textContent = `${isActiveMode ? '⚡ Săn Kèo' : '🛡️ Lệnh Chuẩn'} • Khung ${tfUpper}`;
@@ -1370,6 +1371,14 @@
             const isSharpDownwardDrop = isLiveRed || shortTermMomentumPct <= -0.45 || state.fundingRate >= 0.00055;
             const blockLongTrap = !isConfirmedAboveLevels || hasStrongUpperReject || isSharpDownwardDrop;
 
+            // Higher-Timeframe Trend Guard (1H & 4H)
+            const d1h = state.confluence.structure.dir;
+            const d4h = state.confluence.macro.dir;
+            const htfBearish = d1h === 'SHORT' && (d4h === 'SHORT' || d4h === 'WAIT');
+            const htfBullish = d1h === 'LONG' && (d4h === 'LONG' || d4h === 'WAIT');
+            const blockCounterHtfLong = isShortTf && htfBearish && !isActiveMode;
+            const blockCounterHtfShort = isShortTf && htfBullish && !isActiveMode;
+
             const chartDir = evaluateCandlesDirection(state.candles);
             let effectiveBias = chartDir;
             if (effectiveBias === 'WAIT') {
@@ -1384,6 +1393,18 @@
             const reasons = [];
             const canActiveOverrideLong = isActiveMode && isConfirmedAboveLevels && !isLiveRed && !hasStrongUpperReject;
             const canActiveOverrideShort = isActiveMode && isConfirmedBelowLevels && !isLiveGreen && !hasStrongLowerSweep;
+
+            if (blockCounterHtfLong) {
+                score -= 18;
+                reasons.push({ text: `🛡️ Khóa LONG ngược xu hướng lớn: Khung 1H đang GIẢM (SHORT) — Nhịp xanh ${tfUpper} chỉ là sóng hồi, ưu tiên canh hồi để SHORT theo 1H`, type: 'bear' });
+            } else if (blockCounterHtfShort) {
+                score += 18;
+                reasons.push({ text: `🛡️ Khóa SHORT ngược xu hướng lớn: Khung 1H đang TĂNG (LONG) — Nhịp đỏ ${tfUpper} chỉ là chỉnh kỹ thuật, ưu tiên canh hồi để LONG theo 1H`, type: 'bull' });
+            } else if (isShortTf && htfBearish && isActiveMode) {
+                reasons.push({ text: `⚡ Cảnh báo Săn kèo ${tfUpper}: Đang đánh hồi ngược xu hướng GIẢM của khung 1H — Chốt nhanh TP1 & đặt SL chặt!`, type: 'info' });
+            } else if (isShortTf && htfBullish && isActiveMode) {
+                reasons.push({ text: `⚡ Cảnh báo Săn kèo ${tfUpper}: Đang đánh chỉnh ngược xu hướng TĂNG của khung 1H — Chốt nhanh TP1 & đặt SL chặt!`, type: 'info' });
+            }
 
             if (effectiveBias === 'LONG' && price >= ema20) {
                 if (blockLongTrap && !canActiveOverrideLong) {
@@ -1465,6 +1486,7 @@
             const scoreThreshold = isActiveMode ? 26 : 38;
             let signal = 'WAIT';
             if (
+                !blockCounterHtfLong &&
                 effectiveBias === 'LONG' &&
                 !isLiveRed &&
                 (!blockLongTrap || canActiveOverrideLong) &&
@@ -1480,6 +1502,7 @@
             ) {
                 signal = 'LONG';
             } else if (
+                !blockCounterHtfShort &&
                 effectiveBias === 'SHORT' &&
                 !isLiveGreen &&
                 (!blockShortReversal || canActiveOverrideShort) &&
@@ -1496,16 +1519,19 @@
                 signal = 'SHORT';
             }
 
-            // Unified non-contradicting Limit plan aligned with timeframe structure & confluence
+            // Unified non-contradicting Limit plan aligned with timeframe structure & HTF guard
             const d15 = state.confluence.trigger.dir;
-            const d1h = state.confluence.structure.dir;
             const isBoth15m1hBull = d15 === 'LONG' && d1h === 'LONG';
             const isBoth15m1hBear = d15 === 'SHORT' && d1h === 'SHORT';
 
             let planDir = signal;
             let hasValidLimitPlan = true;
             if (planDir === 'WAIT') {
-                if (isConfirmedAboveLevels || isBoth15m1hBull || chartDir === 'LONG') {
+                if (blockCounterHtfLong) {
+                    planDir = 'SHORT';
+                } else if (blockCounterHtfShort) {
+                    planDir = 'LONG';
+                } else if (isConfirmedAboveLevels || isBoth15m1hBull || chartDir === 'LONG') {
                     planDir = 'LONG';
                 } else if (isConfirmedBelowLevels || isBoth15m1hBear || chartDir === 'SHORT') {
                     planDir = 'SHORT';
@@ -1565,24 +1591,6 @@
             }
             if (levVal) levVal.textContent = isMajorOrGold ? '15x - 25x' : '5x - 10x';
 
-            // Cross-timeframe alignment notice (15m vs 1h)
-            if (isBoth15m1hBull) {
-                reasons.unshift({
-                    text: `✅ Đồng thuận 15M & 1H cùng TĂNG (LONG): Ưu tiên canh hồi về EMA20/VWAP để đánh LONG thuận sóng`,
-                    type: 'bull'
-                });
-            } else if (isBoth15m1hBear) {
-                reasons.unshift({
-                    text: `✅ Đồng thuận 15M & 1H cùng GIẢM (SHORT): Ưu tiên canh hồi lên EMA20/VWAP để đánh SHORT thuận sóng`,
-                    type: 'bear'
-                });
-            } else if (d15 !== 'WAIT' && d1h !== 'WAIT' && d15 !== d1h) {
-                reasons.unshift({
-                    text: `⚠️ Lệch pha 15M (${d15}) vs 1H (${d1h}): Khung ngắn đang ${d15 === 'SHORT' ? 'chỉnh giảm' : 'hồi tăng'} ngược sóng 1H`,
-                    type: 'info'
-                });
-            }
-
             // Update Banner, WinRate, Grade & Reasons List
             const banner = document.getElementById('signal-banner');
             const actionText = document.getElementById('signal-action-text');
@@ -1616,7 +1624,7 @@
                 if (subText) {
                     subText.textContent = isActiveMode
                         ? 'Chế độ Săn kèo nhanh (Đã nới lỏng bộ lọc — Quản lý vốn chặt)'
-                        : 'Đã vượt bộ lọc chống giật ngược • Xác nhận thuận xu hướng';
+                        : 'Thuận xu hướng khung lớn • Đã vượt bộ lọc chống giật ngược';
                 }
                 if (gradeBadge) {
                     gradeBadge.textContent = Math.abs(score) >= 52 ? 'HẠNG S+' : 'HẠNG A';
@@ -1648,17 +1656,29 @@
                 }
                 if (actionText) {
                     actionText.className = 'text-xl sm:text-2xl font-extrabold tracking-tight text-amber-300';
-                    actionText.textContent = isChoppyMarket
-                        ? `🚫 SIDEWAY [${tfUpper}] • ĐỨNG NGOÀI`
-                        : `⏳ CHỜ XÁC NHẬN [${tfUpper}]`;
+                    if (blockCounterHtfLong) {
+                        actionText.textContent = `⚠️ ${tfUpper} HỒI NGƯỢC 1H • CANH SHORT`;
+                    } else if (blockCounterHtfShort) {
+                        actionText.textContent = `⚠️ ${tfUpper} CHỈNH NGƯỢC 1H • CANH LONG`;
+                    } else {
+                        actionText.textContent = isChoppyMarket
+                            ? `🚫 SIDEWAY [${tfUpper}] • ĐỨNG NGOÀI`
+                            : `⏳ CHỜ XÁC NHẬN [${tfUpper}]`;
+                    }
                 }
                 if (subText) {
-                    subText.textContent = isActiveMode
-                        ? 'Chế độ Săn kèo nhanh (Đang đợi nến đóng thuận chiều để bóp cò)'
-                        : 'Đang lọc nhiễu • Kê sẵn Limit hoặc chờ nến vượt EMA20/VWAP';
+                    if (blockCounterHtfLong) {
+                        subText.textContent = 'Khung 1H đang GIẢM (SHORT) — Khóa LONG để tránh bắt dao, canh hồi lên Limit SHORT';
+                    } else if (blockCounterHtfShort) {
+                        subText.textContent = 'Khung 1H đang TĂNG (LONG) — Khóa SHORT để tránh bán đáy, canh chỉnh về Limit LONG';
+                    } else {
+                        subText.textContent = isActiveMode
+                            ? 'Chế độ Săn kèo nhanh (Đang đợi nến đóng thuận chiều để bóp cò)'
+                            : 'Đang lọc nhiễu • Kê sẵn Limit hoặc chờ nến vượt EMA20/VWAP';
+                    }
                 }
                 if (gradeBadge) {
-                    gradeBadge.textContent = 'ĐANG LỌC';
+                    gradeBadge.textContent = (blockCounterHtfLong || blockCounterHtfShort) ? 'THEO 1H' : 'ĐANG LỌC';
                     gradeBadge.className = 'text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-amber-300';
                 }
             }
@@ -1681,17 +1701,18 @@
 
             const lv = state.activeTradeLevels;
             const tfLabel = state.timeframe.toUpperCase();
-            if (recBtn) recBtn.textContent = `Khung ${state.confluence.recommendedTf || '15m'} ↗`;
+            const targetTf = state.confluence.recommendedTf || '1h';
+            if (recBtn) recBtn.textContent = `Khung ${targetTf.toUpperCase()} ↗`;
 
             if (state.lockedTrade && state.lockedTrade.asset === state.asset && state.lockedTrade.timeframe === state.timeframe) {
                 statusEl.textContent = `🔒 ĐÃ KHÓA KÈO ${state.lockedTrade.direction} (${tfLabel})`;
                 statusEl.className = `font-mono text-[11px] font-extrabold ${state.lockedTrade.direction === 'LONG' ? 'text-bullGreen' : 'text-bearRed'}`;
                 adviceEl.innerHTML = `Vào <b>${state.lockedTrade.entryType}</b> tại <b>${formatPrice(state.lockedTrade.entry)}</b>. Chốt 50% tại <b>${formatPrice(state.lockedTrade.tp1)}</b> và dời SL hòa vốn.`;
             } else if (lv) {
-                statusEl.textContent = `🧭 KẾ HOẠCH KHI CHƯA CÓ CHỈ BÁO (${tfLabel})`;
+                statusEl.textContent = `🧭 KẾ HOẠCH THUẬN XU HƯỚNG (${tfLabel})`;
                 statusEl.className = 'font-mono text-[11px] font-extrabold text-amber-300';
                 const dirColor = lv.direction === 'LONG' ? 'text-bullGreen' : 'text-bearRed';
-                adviceEl.innerHTML = `1) Kê sẵn <b class="${dirColor}">Limit ${lv.direction}</b> tại <b>${formatPrice(lv.entry)}</b> (SL: ${formatPrice(lv.sl)}).<br>2) Hoặc bấm <b>⚡ Chủ động (Săn kèo)</b> ở trên để săn nhịp sớm hơn, hoặc chuyển sang tab <b>🔥 Radar Bơm Mạnh</b> tìm coin đang chạy.`;
+                adviceEl.innerHTML = `1) Kê sẵn <b class="${dirColor}">Limit ${lv.direction}</b> tại <b>${formatPrice(lv.entry)}</b> (SL: ${formatPrice(lv.sl)}).<br>2) Hoặc bấm nút <b>Khung ${targetTf.toUpperCase()} ↗</b> bên phải để vào thẳng khung xu hướng chính.`;
             }
         }
 
@@ -1938,7 +1959,7 @@
         }
 
         function applyRecommendedTimeframe() {
-            const targetTf = state.confluence.recommendedTf || '15m';
+            const targetTf = state.confluence.recommendedTf || '1h';
             changeTimeframe(targetTf);
         }
 
