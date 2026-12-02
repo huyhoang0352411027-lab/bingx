@@ -6,7 +6,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <title>BingX & Coinglass Pro v3.0 • Tín Hiệu BTC, Vàng CDX, Altcoin & Memecoin</title>
+    <title>BingX & Coinglass Pro v3.1 • Tín Hiệu BTC, Vàng CDX, Altcoin & Memecoin</title>
 
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -74,7 +74,7 @@
                 <div>
                     <div class="flex items-center gap-1.5 flex-wrap">
                         <h1 class="font-extrabold text-sm sm:text-base tracking-tight text-white">BingX & Coinglass AI</h1>
-                        <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-extrabold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">v3.0</span>
+                        <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-extrabold bg-emerald-500/20 text-bullGreen border border-emerald-500/40">v3.1</span>
                         <span id="live-status-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-bullGreen border border-emerald-500/30">
                             <span class="w-1.5 h-1.5 rounded-full bg-bullGreen animate-ping"></span>
                             LIVE
@@ -518,7 +518,7 @@
                 us10yText: '4.04%',
                 cryptoBias: 'LONG',
                 goldBias: 'LONG',
-                scoreBoost: 10,
+                scoreBoost: 8,
                 headline: '🕊️ <b>Tin Kinh tế Mỹ:</b> Lạm phát CPI hạ nhiệt & Fed phát tín hiệu nới lỏng. DXY suy yếu giúp dòng tiền chảy mạnh vào BTC & Vàng.'
             },
             CRYPTO_PRO_US: {
@@ -530,7 +530,7 @@
                 us10yText: '4.11%',
                 cryptoBias: 'LONG',
                 goldBias: 'NEUTRAL',
-                scoreBoost: 12,
+                scoreBoost: 9,
                 headline: '🏛️ <b>Chính trị & Chính sách Mỹ:</b> Dòng vốn ETF Mỹ & chính sách ủng hộ tài sản số tích cực. Ưu tiên săn LONG BTC, Altcoin & Meme Mỹ.'
             },
             GEO_TENSION: {
@@ -542,7 +542,7 @@
                 us10yText: '4.18%',
                 cryptoBias: 'NEUTRAL',
                 goldBias: 'LONG',
-                scoreBoost: 10,
+                scoreBoost: 8,
                 headline: '🌍 <b>Địa chính trị Toàn cầu:</b> Căng thẳng leo thang kích hoạt dòng tiền trú ẩn vào Vàng (GOLD CDX). Crypto biến động giật 2 chiều, giảm đòn bẩy.'
             },
             FED_HAWKISH: {
@@ -554,7 +554,7 @@
                 us10yText: '4.32%',
                 cryptoBias: 'SHORT',
                 goldBias: 'SHORT',
-                scoreBoost: 10,
+                scoreBoost: 8,
                 headline: '🦅 <b>Tin Kinh tế Mỹ & Dòng tiền:</b> Áp lực lãi suất/DXY tăng hoặc dòng tiền rút ra khiến Crypto suy yếu ngắn hạn, ưu tiên canh SHORT hồi.'
             }
         };
@@ -604,7 +604,7 @@
             confluence: {
                 macro: { dir: 'WAIT', loaded: false },
                 structure: { dir: 'WAIT', loaded: false },
-                trigger: { dir: 'WAIT', loaded: false },
+                trigger: { dir: 'WAIT', loaded: false, liveGreen: false, liveRed: false },
                 alignedCount: 0,
                 recommendedTf: '1h'
             }
@@ -1061,9 +1061,18 @@
             const d1h = c1h ? evaluateCandlesDirection(c1h) : 'WAIT';
             const d15m = c15m ? evaluateCandlesDirection(c15m) : 'WAIT';
 
+            let triggerLiveGreen = false;
+            let triggerLiveRed = false;
+            if (c15m && c15m.length >= 2) {
+                const last15 = c15m[c15m.length - 1];
+                const prev15 = c15m[c15m.length - 2];
+                triggerLiveGreen = last15.close > last15.open * 1.0008 && last15.close > prev15.high;
+                triggerLiveRed = last15.close < last15.open * 0.9992 && last15.close < prev15.low;
+            }
+
             state.confluence.macro = { dir: d4h, loaded: !!c4h };
             state.confluence.structure = { dir: d1h, loaded: !!c1h };
-            state.confluence.trigger = { dir: d15m, loaded: !!c15m };
+            state.confluence.trigger = { dir: d15m, loaded: !!c15m, liveGreen: triggerLiveGreen, liveRed: triggerLiveRed };
 
             const dirs = [d4h, d1h, d15m].filter(d => d !== 'WAIT');
             const longCnt = dirs.filter(d => d === 'LONG').length;
@@ -1172,7 +1181,7 @@
         }
 
         // =========================================================================
-        // 7. SIGNAL ENGINE (ANTI-BOTTOM SHORT & ANTI-TOP LONG PROTECTION)
+        // 7. SIGNAL ENGINE (ANTI-LAGGING S+ & ANTI-REVERSAL GUARD v3.1)
         // =========================================================================
         function computeProTradeLevels(direction, price, ema20, vwap, atr, isActiveMode, forceLimit = false) {
             const safeAtr = Math.max(atr, price * 0.004);
@@ -1183,8 +1192,9 @@
             let entryType = 'LIMIT';
             let entry = balanceZone;
 
+            // Chỉ cho phép MARKET khi giá nằm cực sát vùng cân bằng EMA20/VWAP (<= 0.25 ATR), không bao giờ đuổi xa!
             if (isLong) {
-                if (!forceLimit && (distToZone <= safeAtr * 0.45 || (isActiveMode && price >= ema20 && distToZone <= safeAtr * 0.85))) {
+                if (!forceLimit && distToZone <= safeAtr * 0.25 && price >= ema20) {
                     entryType = 'MARKET';
                     entry = price;
                 } else {
@@ -1196,7 +1206,7 @@
                 const tp2 = entry + risk * 2.5;
                 return { direction, entryType, entry, sl, tp1, tp2 };
             } else {
-                if (!forceLimit && (distToZone <= safeAtr * 0.45 || (isActiveMode && price <= ema20 && distToZone <= safeAtr * 0.85))) {
+                if (!forceLimit && distToZone <= safeAtr * 0.25 && price <= ema20) {
                     entryType = 'MARKET';
                     entry = price;
                 } else {
@@ -1256,13 +1266,15 @@
                 const closes = state.candles.map(c => c.close);
                 const e20 = calcEMA(closes, 20).pop();
                 const vw = calcRollingVWAP(state.candles, 24).pop();
-                if (lt.direction === 'SHORT' && p > e20 * 1.002 && p > vw * 1.002) {
-                    addLog(`⚠️ ${ASSETS[state.asset].shortLabel} đảo chiều vượt cả EMA20 & VWAP — Tự động mở khóa kèo SHORT cũ!`, 'bull');
+                const atr = Math.max(calcATR(state.candles, 14), p * 0.003);
+                // Chỉ mở khóa đảo chiều khi giá phá vượt hẳn EMA20 & VWAP ít nhất 0.55 ATR (tránh mở khóa sớm do giật râu)
+                if (lt.direction === 'SHORT' && p > Math.max(e20, vw) + atr * 0.55) {
+                    addLog(`⚠️ ${ASSETS[state.asset].shortLabel} phá vỡ mạnh lên trên EMA20 & VWAP (+0.55 ATR) — Mở khóa kèo SHORT cũ!`, 'bull');
                     resetLockedSignal(false);
                     return;
                 }
-                if (lt.direction === 'LONG' && p < e20 * 0.998 && p < vw * 0.998) {
-                    addLog(`⚠️ ${ASSETS[state.asset].shortLabel} gãy thủng cả EMA20 & VWAP — Tự động mở khóa kèo LONG cũ!`, 'bear');
+                if (lt.direction === 'LONG' && p < Math.min(e20, vw) - atr * 0.55) {
+                    addLog(`⚠️ ${ASSETS[state.asset].shortLabel} gãy thủng mạnh xuống dưới EMA20 & VWAP (-0.55 ATR) — Mở khóa kèo LONG cũ!`, 'bear');
                     resetLockedSignal(false);
                     return;
                 }
@@ -1384,11 +1396,17 @@
             const isChoppyMarket = emaSpreadAtr < 0.16 && Math.abs(price - vwap) < atr * 0.22;
 
             const distToEma20Atr = atr > 0 ? Math.abs(price - ema20) / atr : 0;
-            const maxMarketStretchAtr = isActiveMode ? 1.35 : 1.05;
+            // Siết chặt khoảng cách tối đa được vào Market: chỉ khi giá còn nằm sát vùng hồi EMA20 (<= 0.55 ATR)
+            const maxMarketStretchAtr = isActiveMode ? 0.65 : 0.45;
             const isStretchedAwayFromEma = distToEma20Atr > maxMarketStretchAtr;
 
-            const isOversoldBottom = rsi <= 34 || liq.isSweepingLong || liq.distLongPct <= 0.55 || state.whale.isAbsorption;
-            const isOverboughtTop = rsi >= 68 || liq.isSweepingShort || liq.distShortPct <= 0.55;
+            const isOversoldBottom = rsi <= 36 || liq.isSweepingLong || liq.distLongPct <= 0.60 || state.whale.isAbsorption;
+            const isOverboughtTop = rsi >= 66 || liq.isSweepingShort || liq.distShortPct <= 0.60;
+
+            // Kiểm tra khung bóp cò 15m đang quay đầu ngược hướng khung 1H/4H hay chưa
+            const d15 = state.confluence.trigger.dir;
+            const m15ReversingUp = !isShortTf && (d15 === 'LONG' || state.confluence.trigger.liveGreen);
+            const m15ReversingDown = !isShortTf && (d15 === 'SHORT' || state.confluence.trigger.liveRed);
 
             const c3Ago = state.candles[Math.max(0, state.candles.length - 4)] || closedCandle;
             const shortTermMomentumPct = c3Ago.close > 0 ? ((price - c3Ago.close) / c3Ago.close) * 100 : 0;
@@ -1397,11 +1415,11 @@
             const isConfirmedAboveLevels = price > ema20 && price > vwap;
 
             const hasStrongLowerSweep = lowerWickRatio >= 0.34 || state.whale.isAbsorption;
-            const isSharpUpwardSpike = isLiveGreen || shortTermMomentumPct >= 0.35 || state.fundingRate <= -0.0002;
+            const isSharpUpwardSpike = isLiveGreen || shortTermMomentumPct >= 0.35 || state.fundingRate <= -0.0002 || m15ReversingUp;
             const blockShortReversal = !isConfirmedBelowLevels || hasStrongLowerSweep || isSharpUpwardSpike || isOversoldBottom || isStretchedAwayFromEma;
 
             const hasStrongUpperReject = upperWickRatio >= 0.34;
-            const isSharpDownwardDrop = isLiveRed || shortTermMomentumPct <= -0.35 || state.fundingRate >= 0.0005;
+            const isSharpDownwardDrop = isLiveRed || shortTermMomentumPct <= -0.35 || state.fundingRate >= 0.0005 || m15ReversingDown;
             const blockLongTrap = !isConfirmedAboveLevels || hasStrongUpperReject || isSharpDownwardDrop || isOverboughtTop || isStretchedAwayFromEma;
 
             const d1h = state.confluence.structure.dir;
@@ -1423,8 +1441,16 @@
 
             let score = 0;
             const reasons = [];
-            const canActiveOverrideLong = isActiveMode && isConfirmedAboveLevels && !isLiveRed && !hasStrongUpperReject && !isOverboughtTop && !isStretchedAwayFromEma;
-            const canActiveOverrideShort = isActiveMode && isConfirmedBelowLevels && !isLiveGreen && !hasStrongLowerSweep && !isOversoldBottom && !isStretchedAwayFromEma;
+            const canActiveOverrideLong = isActiveMode && isConfirmedAboveLevels && !isLiveRed && !hasStrongUpperReject && !isOverboughtTop && !isStretchedAwayFromEma && !m15ReversingDown;
+            const canActiveOverrideShort = isActiveMode && isConfirmedBelowLevels && !isLiveGreen && !hasStrongLowerSweep && !isOversoldBottom && !isStretchedAwayFromEma && !m15ReversingUp;
+
+            if (m15ReversingUp && effectiveBias === 'SHORT') {
+                score += 20;
+                reasons.push({ text: `⚠️ CẢNH BÁO 15M ĐANG BẬT HỒI LÊN: Khung nhỏ 15m đang xanh/tạo đáy — Cấm đuổi SHORT Market trên ${tfUpper}, chỉ kê Limit hồi trên cao!`, type: 'bull' });
+            } else if (m15ReversingDown && effectiveBias === 'LONG') {
+                score -= 20;
+                reasons.push({ text: `⚠️ CẢNH BÁO 15M ĐANG CHỈNH XUỐNG: Khung nhỏ 15m đang đỏ/chốt lời — Cấm đuổi LONG Market trên ${tfUpper}, chỉ kê Limit chỉnh dưới thấp!`, type: 'bear' });
+            }
 
             if (isOversoldBottom && effectiveBias === 'SHORT') {
                 score += 22;
@@ -1433,7 +1459,7 @@
                 score -= 22;
                 reasons.push({ text: `🛑 CHỐNG ĐU ĐỈNH (Anti-Top): Giá đã chạm sát đỉnh thanh lý LIQ SHORT / RSI cao (${rsi.toFixed(0)}) — Cấm đuổi LONG Market, chỉ kê Limit hồi về EMA20!`, type: 'bear' });
             } else if (isStretchedAwayFromEma) {
-                reasons.push({ text: `⚠️ Giá đang chạy xa EMA20 (${distToEma20Atr.toFixed(2)} ATR) — Khóa vào Market đuổi giá, chuyển sang kê Limit chờ hồi!`, type: 'info' });
+                reasons.push({ text: `⚠️ Giá đã chạy xa điểm hồi EMA20 (${distToEma20Atr.toFixed(2)} ATR) — Khóa vào Market trễ nhịp, chuyển sang kê Limit chờ hồi!`, type: 'info' });
             }
 
             if (blockCounterHtfLong) {
@@ -1452,17 +1478,17 @@
                 if (blockLongTrap && !canActiveOverrideLong) {
                     reasons.push({ text: `🛡️ Khóa LONG Market chống giật ngược — Đợi hồi về vùng cân bằng EMA20 (${formatPrice(ema20)})`, type: 'bear' });
                 } else {
-                    score += 26;
+                    score += 24;
                     if (structure === 'BULL_HH_HL') score += 8;
-                    reasons.push({ text: `Giá giữ vững trên EMA20 (${formatPrice(ema20)}) & VWAP trong vùng vào đẹp, nến thuận chiều tăng`, type: 'bull' });
+                    reasons.push({ text: `Giá giữ vững trên EMA20 (${formatPrice(ema20)}) & VWAP ngay vùng bứt phá chuẩn, khung 15m đồng thuận tăng`, type: 'bull' });
                 }
             } else if (effectiveBias === 'SHORT' && price <= ema20) {
                 if (blockShortReversal && !canActiveOverrideShort) {
                     reasons.push({ text: `🛡️ Khóa SHORT Market chống bật ngược từ đáy — Đợi hồi lên vùng cản EMA20 (${formatPrice(ema20)})`, type: 'bull' });
                 } else {
-                    score -= 26;
+                    score -= 24;
                     if (structure === 'BEAR_LH_LL') score -= 8;
-                    reasons.push({ text: `Giá nằm dưới cả EMA20 (${formatPrice(ema20)}) & VWAP (${formatPrice(vwap)}) trong vùng vào đẹp, nến thuận chiều giảm`, type: 'bear' });
+                    reasons.push({ text: `Giá nằm dưới cả EMA20 (${formatPrice(ema20)}) & VWAP (${formatPrice(vwap)}) ngay vùng phá vỡ chuẩn, khung 15m đồng thuận giảm`, type: 'bear' });
                 }
             } else if (isLiveGreen) {
                 reasons.push({ text: `🟢 Nến hiện tại đang chạy xanh lên — Khóa chiều SHORT, chờ vượt hẳn EMA20/VWAP để đánh LONG`, type: 'bull' });
@@ -1473,15 +1499,15 @@
             }
 
             if (price > vwap) {
-                score += 12;
+                score += 10;
                 reasons.push({ text: `Giá nằm trên đường cân bằng tổ chức VWAP (${formatPrice(vwap)})`, type: 'bull' });
             } else if (price < vwap) {
-                score -= 12;
+                score -= 10;
                 reasons.push({ text: `Giá nằm dưới đường cân bằng tổ chức VWAP (${formatPrice(vwap)})`, type: 'bear' });
             }
 
             if (volRatio >= 1.15) {
-                score += price >= ema20 ? 10 : -10;
+                score += price >= ema20 ? 9 : -9;
                 reasons.push({ text: `Volume đột biến ${volRatio.toFixed(2)}x xác nhận dòng tiền thật`, type: price >= ema20 ? 'bull' : 'bear' });
             }
 
@@ -1493,11 +1519,11 @@
                 reasons.push({ text: `🐋 Cá voi mở ${state.whale.shortPct}% vị thế SHORT (~$${Math.round(state.whale.netFlowUsd / 1e6)}M) đè giá`, type: 'bear' });
             }
 
-            if (liq.isSweepingShort || liq.distShortPct <= 0.55) {
-                score -= 12;
+            if (liq.isSweepingShort || liq.distShortPct <= 0.60) {
+                score -= 14;
                 reasons.push({ text: `⚡ Giá đang sát/quét đỉnh LIQ SHORT (${formatPrice(liq.shortClusterPrice)}) — Dễ giật râu đảo chiều xuống!`, type: 'bear' });
-            } else if (liq.isSweepingLong || liq.distLongPct <= 0.55) {
-                score += 12;
+            } else if (liq.isSweepingLong || liq.distLongPct <= 0.60) {
+                score += 14;
                 reasons.push({ text: `⚡ Giá đang sát/quét đáy LIQ LONG (${formatPrice(liq.longClusterPrice)}) — Dễ rút chân bật ngược lên LONG!`, type: 'bull' });
             }
 
@@ -1511,10 +1537,11 @@
                 reasons.push({ text: `🇺🇸 Vĩ mô Mỹ (${macroSc.key}) gây áp lực SHORT (-${macroSc.scoreBoost}đ)`, type: 'bear' });
             }
 
-            const scoreThreshold = isActiveMode ? 28 : 38;
+            const scoreThreshold = isActiveMode ? 32 : 42;
             let signal = 'WAIT';
             if (
                 !blockCounterHtfLong &&
+                !m15ReversingDown &&
                 effectiveBias === 'LONG' &&
                 !isLiveRed &&
                 (!blockLongTrap || canActiveOverrideLong) &&
@@ -1527,11 +1554,12 @@
                 (isActiveMode || closedBull) &&
                 upperWickRatio < 0.34 &&
                 rsi >= 42 &&
-                rsi <= 67
+                rsi <= 65
             ) {
                 signal = 'LONG';
             } else if (
                 !blockCounterHtfShort &&
+                !m15ReversingUp &&
                 effectiveBias === 'SHORT' &&
                 !isLiveGreen &&
                 (!blockShortReversal || canActiveOverrideShort) &&
@@ -1543,13 +1571,12 @@
                 price <= vwap * 1.0005 &&
                 (isActiveMode || closedBear) &&
                 lowerWickRatio < 0.34 &&
-                rsi >= 35 &&
+                rsi >= 37 &&
                 rsi <= 58
             ) {
                 signal = 'SHORT';
             }
 
-            const d15 = state.confluence.trigger.dir;
             const isBoth15m1hBull = d15 === 'LONG' && d1h === 'LONG';
             const isBoth15m1hBear = d15 === 'SHORT' && d1h === 'SHORT';
 
@@ -1566,7 +1593,7 @@
                 else planDir = score >= 0 ? 'LONG' : 'SHORT';
             }
 
-            const forceLimitOrder = signal === 'WAIT' || isStretchedAwayFromEma || isOversoldBottom || isOverboughtTop;
+            const forceLimitOrder = signal === 'WAIT' || isStretchedAwayFromEma || isOversoldBottom || isOverboughtTop || m15ReversingUp || m15ReversingDown;
             const levels = computeProTradeLevels(planDir, price, ema20, vwap, atr, isActiveMode, forceLimitOrder);
             if (signal === 'WAIT') {
                 levels.entryType = 'LIMIT';
@@ -1605,7 +1632,7 @@
                     execBadge.className = 'font-mono font-extrabold text-amber-300';
                 } else {
                     execBadge.textContent = levels.entryType === 'MARKET'
-                        ? '⚡ KHỚP MARKET NGAY (ĐIỂM VÀO CHUẨN)'
+                        ? '⚡ KHỚP MARKET NGAY (SÁT VÙNG HỒI)'
                         : '🎯 KÊ LIMIT CHỜ HỒI VỀ EMA20 / VWAP';
                     execBadge.className = `font-mono font-extrabold ${levels.entryType === 'MARKET' ? 'text-bullGreen' : 'text-sky-300'}`;
                 }
@@ -1643,11 +1670,11 @@
                 }
                 if (subText) {
                     subText.textContent = isActiveMode
-                        ? 'Chế độ Săn kèo nhanh • Đã vượt bộ lọc chống bán đáy / đu đỉnh'
-                        : 'Thuận xu hướng khung lớn • Đã vượt bộ lọc chống giật ngược';
+                        ? 'Chế độ Săn kèo nhanh • Đã qua bộ lọc chống trễ & đảo chiều 15m'
+                        : 'Thuận xu hướng khung lớn • Đã qua bộ lọc chống giật ngược 15m';
                 }
                 if (gradeBadge) {
-                    gradeBadge.textContent = Math.abs(score) >= 52 ? 'HẠNG S+' : 'HẠNG A';
+                    gradeBadge.textContent = Math.abs(score) >= 54 ? 'HẠNG S+' : 'HẠNG A';
                     gradeBadge.className = `text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full ${isLong ? 'bg-emerald-500/20 text-bullGreen' : 'bg-rose-500/20 text-bearRed'}`;
                 }
 
@@ -1675,7 +1702,11 @@
                 }
                 if (actionText) {
                     actionText.className = 'text-xl sm:text-2xl font-extrabold tracking-tight text-amber-300';
-                    if (isOversoldBottom) {
+                    if (m15ReversingUp && effectiveBias === 'SHORT') {
+                        actionText.textContent = `⚠️ 15M ĐANG HỒI LÊN • KÊ LIMIT SHORT`;
+                    } else if (m15ReversingDown && effectiveBias === 'LONG') {
+                        actionText.textContent = `⚠️ 15M ĐANG CHỈNH • KÊ LIMIT LONG`;
+                    } else if (isOversoldBottom) {
                         actionText.textContent = `🛑 CẤM BÁN ĐÁY [${tfUpper}] • CANH HỒI`;
                     } else if (isOverboughtTop) {
                         actionText.textContent = `🛑 CẤM ĐU ĐỈNH [${tfUpper}] • CANH CHỈNH`;
@@ -1690,7 +1721,11 @@
                     }
                 }
                 if (subText) {
-                    if (isOversoldBottom) {
+                    if (m15ReversingUp && effectiveBias === 'SHORT') {
+                        subText.textContent = 'Khung 15m đang bật hồi ngược chiều giảm — Cấm bấm SHORT Market đáy, đợi hồi lên vùng Limit SHORT';
+                    } else if (m15ReversingDown && effectiveBias === 'LONG') {
+                        subText.textContent = 'Khung 15m đang chỉnh giảm ngược chiều tăng — Cấm bấm LONG Market đỉnh, đợi chỉnh về vùng Limit LONG';
+                    } else if (isOversoldBottom) {
                         subText.textContent = 'Giá đã rơi sát đáy thanh lý LIQ LONG — Dễ giật ngược lên LONG, chỉ kê Limit SHORT hồi trên cao';
                     } else if (isOverboughtTop) {
                         subText.textContent = 'Giá đã chạm sát đỉnh thanh lý LIQ SHORT — Dễ giật râu xuống, chỉ kê Limit LONG chỉnh dưới thấp';
@@ -1703,7 +1738,7 @@
                     }
                 }
                 if (gradeBadge) {
-                    gradeBadge.textContent = (isOversoldBottom || isOverboughtTop) ? 'CHỐNG ĐUỔI' : 'ĐANG LỌC';
+                    gradeBadge.textContent = (isOversoldBottom || isOverboughtTop || m15ReversingUp || m15ReversingDown) ? 'CHỐNG ĐUỔI' : 'ĐANG LỌC';
                     gradeBadge.className = 'text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-amber-300';
                 }
             }
@@ -2159,7 +2194,7 @@
         async function hardClearAppCache() {
             const btn = document.getElementById('clear-cache-btn');
             if (btn) btn.classList.add('animate-pulse');
-            addLog('🧹 Đang xóa toàn bộ Cache v3.0 & khởi động lại trang sạch...', 'info');
+            addLog('🧹 Đang xóa toàn bộ Cache v3.1 & khởi động lại trang sạch...', 'info');
             try {
                 try { localStorage.clear(); } catch (e) {}
                 try { sessionStorage.clear(); } catch (e) {}
