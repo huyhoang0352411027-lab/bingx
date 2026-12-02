@@ -1496,15 +1496,24 @@
                 signal = 'SHORT';
             }
 
-            // Unified non-contradicting Limit plan when waiting
+            // Unified non-contradicting Limit plan aligned with timeframe structure & confluence
+            const d15 = state.confluence.trigger.dir;
+            const d1h = state.confluence.structure.dir;
+            const isBoth15m1hBull = d15 === 'LONG' && d1h === 'LONG';
+            const isBoth15m1hBear = d15 === 'SHORT' && d1h === 'SHORT';
+
             let planDir = signal;
             let hasValidLimitPlan = true;
             if (planDir === 'WAIT') {
-                if (isLiveRed && !isLiveGreen) planDir = 'SHORT';
-                else if (isLiveGreen && !isLiveRed) planDir = 'LONG';
-                else if (!blockShortReversal && blockLongTrap) planDir = 'SHORT';
-                else if (!blockLongTrap && blockShortReversal) planDir = 'LONG';
-                else {
+                if (isConfirmedAboveLevels || isBoth15m1hBull || chartDir === 'LONG') {
+                    planDir = 'LONG';
+                } else if (isConfirmedBelowLevels || isBoth15m1hBear || chartDir === 'SHORT') {
+                    planDir = 'SHORT';
+                } else if (isLiveGreen && !isLiveRed) {
+                    planDir = 'LONG';
+                } else if (isLiveRed && !isLiveGreen) {
+                    planDir = 'SHORT';
+                } else {
                     planDir = score >= 0 ? 'LONG' : 'SHORT';
                     if (blockLongTrap && blockShortReversal) hasValidLimitPlan = false;
                 }
@@ -1557,9 +1566,17 @@
             if (levVal) levVal.textContent = isMajorOrGold ? '15x - 25x' : '5x - 10x';
 
             // Cross-timeframe alignment notice (15m vs 1h)
-            const d15 = state.confluence.trigger.dir;
-            const d1h = state.confluence.structure.dir;
-            if (d15 !== 'WAIT' && d1h !== 'WAIT' && d15 !== d1h) {
+            if (isBoth15m1hBull) {
+                reasons.unshift({
+                    text: `✅ Đồng thuận 15M & 1H cùng TĂNG (LONG): Ưu tiên canh hồi về EMA20/VWAP để đánh LONG thuận sóng`,
+                    type: 'bull'
+                });
+            } else if (isBoth15m1hBear) {
+                reasons.unshift({
+                    text: `✅ Đồng thuận 15M & 1H cùng GIẢM (SHORT): Ưu tiên canh hồi lên EMA20/VWAP để đánh SHORT thuận sóng`,
+                    type: 'bear'
+                });
+            } else if (d15 !== 'WAIT' && d1h !== 'WAIT' && d15 !== d1h) {
                 reasons.unshift({
                     text: `⚠️ Lệch pha 15M (${d15}) vs 1H (${d1h}): Khung ngắn đang ${d15 === 'SHORT' ? 'chỉnh giảm' : 'hồi tăng'} ngược sóng 1H`,
                     type: 'info'
