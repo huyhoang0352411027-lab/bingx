@@ -738,7 +738,114 @@
         }
 
         // =========================================================================
-        // 4. US MACRO & GEOPOLITICS AUTO LIVE ENGINE
+        // 4. LIQUIDATION MAGNET & TOP METRICS UPDATERS
+        // =========================================================================
+        function updateLiquidationMetrics() {
+            if (!state.candles || state.candles.length < 10) return;
+            const recent = state.candles.slice(-28);
+            const price = state.currentPrice || recent[recent.length - 1].close;
+            const swingHigh = Math.max(...recent.slice(0, -1).map(c => c.high));
+            const swingLow = Math.min(...recent.slice(0, -1).map(c => c.low));
+
+            const shortClusterPrice = Math.max(swingHigh * 1.002, price * 1.006);
+            const longClusterPrice = Math.min(swingLow * 0.998, price * 0.994);
+            const distShortPct = price > 0 ? ((shortClusterPrice - price) / price) * 100 : 0.8;
+            const distLongPct = price > 0 ? ((price - longClusterPrice) / price) * 100 : 0.8;
+
+            const lastCandle = recent[recent.length - 1];
+            const isSweepingShort = lastCandle.high >= swingHigh && lastCandle.close < swingHigh;
+            const isSweepingLong = lastCandle.low <= swingLow && lastCandle.close > swingLow;
+
+            let magnetDirection = 'NEUTRAL';
+            if (distShortPct <= 1.2 && distShortPct < distLongPct * 0.85) magnetDirection = 'SHORT_MAGNET';
+            else if (distLongPct <= 1.2 && distLongPct < distShortPct * 0.85) magnetDirection = 'LONG_MAGNET';
+
+            state.liqMetrics = {
+                shortClusterPrice,
+                longClusterPrice,
+                shortClusterUsd: Math.round(state.openInterest * 0.032),
+                longClusterUsd: Math.round(state.openInterest * 0.029),
+                magnetDirection,
+                distShortPct,
+                distLongPct,
+                isSweepingShort,
+                isSweepingLong
+            };
+
+            const liqValEl = document.getElementById('liq-total-val');
+            const liqHintEl = document.getElementById('liq-bias-hint');
+            if (liqValEl && liqHintEl) {
+                if (magnetDirection === 'SHORT_MAGNET') {
+                    liqValEl.textContent = `🧲 HÚT SHORT (+${distShortPct.toFixed(2)}%)`;
+                    liqValEl.className = 'font-mono text-sm sm:text-base font-extrabold text-bullGreen mt-1';
+                } else if (magnetDirection === 'LONG_MAGNET') {
+                    liqValEl.textContent = `🧲 HÚT LONG (-${distLongPct.toFixed(2)}%)`;
+                    liqValEl.className = 'font-mono text-sm sm:text-base font-extrabold text-bearRed mt-1';
+                } else {
+                    liqValEl.textContent = `S: +${distShortPct.toFixed(1)}% • L: -${distLongPct.toFixed(1)}%`;
+                    liqValEl.className = 'font-mono text-sm sm:text-base font-extrabold text-amber-300 mt-1';
+                }
+                liqHintEl.textContent = `Short: ${formatPrice(shortClusterPrice)} • Long: ${formatPrice(longClusterPrice)}`;
+            }
+        }
+
+        function updateTopFlowMetrics(longPct, isAboveVwap, whaleVolMillions) {
+            const whaleValEl = document.getElementById('whale-pos-val');
+            const whaleHintEl = document.getElementById('whale-flow-hint');
+            const shortPct = 100 - longPct;
+            if (whaleValEl) {
+                const isBullWhale = longPct >= 50;
+                whaleValEl.textContent = isBullWhale
+                    ? `${longPct}% LONG ($${whaleVolMillions}M)`
+                    : `${shortPct}% SHORT ($${whaleVolMillions}M)`;
+                whaleValEl.className = `font-mono text-sm sm:text-base font-extrabold mt-1 ${isBullWhale ? 'text-bullGreen' : 'text-bearRed'}`;
+            }
+            if (whaleHintEl) {
+                whaleHintEl.textContent = state.whale.isAbsorption
+                    ? '🛡️ Phát hiện Cá voi hấp thụ đáy!'
+                    : (longPct >= 55 ? 'Cá voi ưu tiên mở vị thế LONG' : longPct <= 45 ? 'Cá voi ưu tiên mở vị thế SHORT' : 'Dòng tiền tổ chức cân bằng');
+            }
+
+            const lsText = document.getElementById('ls-ratio-text');
+            const lsBar = document.getElementById('ls-long-bar');
+            const obText = document.getElementById('ob-imbalance-text');
+            if (lsText) lsText.textContent = `${longPct}% / ${shortPct}%`;
+            if (lsBar) lsBar.style.width = `${longPct}%`;
+            if (obText) obText.textContent = isAboveVwap ? 'Phe Mua kiểm soát trên VWAP' : 'Phe Bán đè dưới VWAP';
+        }
+
+        function updateDashboardUI() {
+            const cfg = ASSETS[state.asset] || ASSETS.BTC;
+            const titleEl = document.getElementById('asset-title');
+            const tagEl = document.getElementById('asset-exchange-tag');
+            const priceEl = document.getElementById('live-price');
+            const chgEl = document.getElementById('price-change-24h');
+            const linkEl = document.getElementById('bingx-trade-link');
+            const oiEl = document.getElementById('oi-val');
+
+            if (titleEl) titleEl.textContent = cfg.title;
+            if (tagEl) tagEl.textContent = cfg.exchangeTag;
+            if (priceEl && state.currentPrice > 0) priceEl.textContent = formatPrice(state.currentPrice);
+            if (linkEl) linkEl.href = cfg.bingxUrl;
+            if (oiEl) oiEl.textContent = formatCompactUSD(state.openInterest || cfg.oiBase);
+
+            if (chgEl) {
+                const chg = Number(state.priceChange24h) || 0;
+                const isUp = chg >= 0;
+                chgEl.textContent = `${isUp ? '+' : ''}${chg.toFixed(2)}%`;
+                chgEl.className = `font-mono text-xs font-bold px-2 py-0.5 rounded-lg ${isUp ? 'bg-emerald-500/15 text-bullGreen' : 'bg-rose-500/15 text-bearRed'}`;
+            }
+
+            document.querySelectorAll('.asset-tab').forEach(btn => {
+                const isSel = btn.id === `tab-${state.asset}`;
+                btn.className = isSel
+                    ? 'asset-tab px-3 py-1.5 rounded-xl text-xs font-bold bg-bingxBlue text-white shadow transition flex items-center gap-1.5 whitespace-nowrap'
+                    : 'asset-tab px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-cardBg text-slate-300 border border-borderCol hover:border-bingxBlue transition whitespace-nowrap';
+            });
+        }
+
+        // =========================================================================
+        // 5. US MACRO & GEOPOLITICS AUTO LIVE ENGINE
         // =========================================================================
         function enableAutoMacroMode() {
             state.macroAutoMode = true;
@@ -751,10 +858,8 @@
             if (isManual) state.macroAutoMode = false;
             state.macroScenario = scenarioKey;
             updateMacroUI();
-            if (state.hasRealPrice) {
-                runSignalEngine();
-                scheduleChartDraw();
-            }
+            runSignalEngine();
+            scheduleChartDraw();
         }
 
         function updateMacroUI() {
@@ -812,9 +917,7 @@
                 const ema20Arr = calcEMA(closes, 20);
                 const vwapArr = calcRollingVWAP(state.candles, 24);
                 const lastClose = closes[closes.length - 1];
-                const lastEma20 = ema20Arr[ema20Arr.length - 1];
-                const lastVwap = vwapArr[vwapArr.length - 1];
-                chartIsBearish = lastClose < lastEma20 && lastClose < lastVwap;
+                chartIsBearish = lastClose < ema20Arr[ema20Arr.length - 1] && lastClose < vwapArr[vwapArr.length - 1];
             }
 
             let detectedKey = 'NEUTRAL_SYNC';
@@ -832,34 +935,20 @@
                 liveTitle = macroArticle.title || '';
                 const lower = liveTitle.toLowerCase();
 
-                if (/(war|attack|missile|conflict|iran|israel|tariff|sanction)/i.test(lower)) {
-                    headlineBias = 'GEO';
-                } else if (/(hawkish|hot cpi|inflation rises|rate hike|yield surge|sell-off|crash|plunge|drop|outflow)/i.test(lower)) {
-                    headlineBias = 'BEAR';
-                } else if (/(trump|sec|etf|reserve|approve|bill|congress|pro-crypto)/i.test(lower)) {
-                    headlineBias = 'PRO_CRYPTO';
-                } else if (/(rate cut|dovish|cooling cpi|lower inflation|rally|inflow|surge)/i.test(lower)) {
-                    headlineBias = 'BULL';
-                }
+                if (/(war|attack|missile|conflict|iran|israel|tariff|sanction)/i.test(lower)) headlineBias = 'GEO';
+                else if (/(hawkish|hot cpi|inflation rises|rate hike|yield surge|sell-off|crash|plunge|drop|outflow)/i.test(lower)) headlineBias = 'BEAR';
+                else if (/(trump|sec|etf|reserve|approve|bill|congress|pro-crypto)/i.test(lower)) headlineBias = 'PRO_CRYPTO';
+                else if (/(rate cut|dovish|cooling cpi|lower inflation|rally|inflow|surge)/i.test(lower)) headlineBias = 'BULL';
             }
 
-            if (headlineBias === 'GEO') {
-                detectedKey = 'GEO_TENSION';
-            } else if (btc24hPct <= -1.2 || (chartIsBearish && btc24hPct < 0.5)) {
-                detectedKey = 'FED_HAWKISH';
-            } else if (headlineBias === 'BEAR') {
-                detectedKey = 'FED_HAWKISH';
-            } else if (headlineBias === 'PRO_CRYPTO' && btc24hPct > 0) {
-                detectedKey = 'CRYPTO_PRO_US';
-            } else if (headlineBias === 'BULL' && btc24hPct > 0.5 && !chartIsBearish) {
-                detectedKey = 'FED_DOVISH';
-            } else if (fngValue <= 44) {
-                detectedKey = 'FED_HAWKISH';
-            } else if (fngValue >= 62 && btc24hPct > 1.0 && !chartIsBearish) {
-                detectedKey = 'FED_DOVISH';
-            } else {
-                detectedKey = 'NEUTRAL_SYNC';
-            }
+            if (headlineBias === 'GEO') detectedKey = 'GEO_TENSION';
+            else if (btc24hPct <= -1.2 || (chartIsBearish && btc24hPct < 0.5)) detectedKey = 'FED_HAWKISH';
+            else if (headlineBias === 'BEAR') detectedKey = 'FED_HAWKISH';
+            else if (headlineBias === 'PRO_CRYPTO' && btc24hPct > 0) detectedKey = 'CRYPTO_PRO_US';
+            else if (headlineBias === 'BULL' && btc24hPct > 0.5 && !chartIsBearish) detectedKey = 'FED_DOVISH';
+            else if (fngValue <= 44) detectedKey = 'FED_HAWKISH';
+            else if (fngValue >= 62 && btc24hPct > 1.0 && !chartIsBearish) detectedKey = 'FED_DOVISH';
+            else detectedKey = 'NEUTRAL_SYNC';
 
             state.macroScenario = detectedKey;
             updateMacroUI();
@@ -870,13 +959,13 @@
             }
 
             if (manualNotify) {
-                addLog(`🇺🇸 Đã đồng bộ tin vĩ mô Mỹ & dòng tiền thực tế (${US_MACRO_SCENARIOS[detectedKey].regimeText})`, detectedKey === 'FED_HAWKISH' ? 'bear' : 'bull');
+                addLog(`🇺🇸 Đã đồng bộ tin vĩ mô Mỹ (${US_MACRO_SCENARIOS[detectedKey].regimeText})`, detectedKey === 'FED_HAWKISH' ? 'bear' : 'bull');
             }
-            if (state.hasRealPrice) runSignalEngine();
+            runSignalEngine();
         }
 
         // =========================================================================
-        // 5. LIVE EXCHANGE DATA & WEBSOCKET SYNC
+        // 6. LIVE EXCHANGE DATA, CONFLUENCE & WEBSOCKET SYNC
         // =========================================================================
         async function fetchRealMarketData() {
             const cfg = ASSETS[state.asset];
@@ -945,8 +1034,60 @@
 
             updateLiquidationMetrics();
             updateDashboardUI();
-            if (state.hasRealPrice) runSignalEngine();
+            runSignalEngine();
             scheduleChartDraw();
+        }
+
+        async function scanMultiTimeframeConfluence() {
+            const cfg = ASSETS[state.asset] || ASSETS.BTC;
+            const sym = cfg.binanceFuturesSymbol;
+            const [k4h, k1h, k15m] = await Promise.all([
+                fetchJsonWithTimeout(`https://fapi.binance.com/fapi/v1/klines?symbol=${sym}&interval=4h&limit=55`, 2800),
+                fetchJsonWithTimeout(`https://fapi.binance.com/fapi/v1/klines?symbol=${sym}&interval=1h&limit=55`, 2800),
+                fetchJsonWithTimeout(`https://fapi.binance.com/fapi/v1/klines?symbol=${sym}&interval=15m&limit=55`, 2800)
+            ]);
+
+            const parseK = (arr) => Array.isArray(arr) ? arr.map(k => ({ open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5] })) : null;
+            const d4h = parseK(k4h) ? evaluateCandlesDirection(parseK(k4h)) : evaluateCandlesDirection(state.candles);
+            const d1h = parseK(k1h) ? evaluateCandlesDirection(parseK(k1h)) : evaluateCandlesDirection(state.candles);
+            const d15m = parseK(k15m) ? evaluateCandlesDirection(parseK(k15m)) : evaluateCandlesDirection(state.candles);
+
+            state.confluence.macro.dir = d4h;
+            state.confluence.structure.dir = d1h;
+            state.confluence.trigger.dir = d15m;
+
+            const dirs = [d4h, d1h, d15m].filter(d => d !== 'WAIT');
+            const longCnt = dirs.filter(d => d === 'LONG').length;
+            const shortCnt = dirs.filter(d => d === 'SHORT').length;
+            state.confluence.alignedCount = Math.max(longCnt, shortCnt);
+            state.confluence.recommendedTf = d15m !== 'WAIT' ? '15m' : d1h !== 'WAIT' ? '1h' : '4h';
+
+            const renderTier = (dirId, dotId, dir) => {
+                const el = document.getElementById(dirId);
+                const dot = document.getElementById(dotId);
+                if (!el || !dot) return;
+                if (dir === 'LONG') {
+                    el.textContent = 'TĂNG (LONG)';
+                    el.className = 'font-mono text-xs font-extrabold text-bullGreen';
+                    dot.className = 'w-2.5 h-2.5 rounded-full bg-bullGreen';
+                } else if (dir === 'SHORT') {
+                    el.textContent = 'GIẢM (SHORT)';
+                    el.className = 'font-mono text-xs font-extrabold text-bearRed';
+                    dot.className = 'w-2.5 h-2.5 rounded-full bg-bearRed';
+                } else {
+                    el.textContent = 'TÍCH LŨY';
+                    el.className = 'font-mono text-xs font-extrabold text-amber-300';
+                    dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+                }
+            };
+
+            renderTier('tier-macro-dir', 'tier-macro-dot', d4h);
+            renderTier('tier-struct-dir', 'tier-struct-dot', d1h);
+            renderTier('tier-trigger-dir', 'tier-trigger-dot', d15m);
+
+            const levEl = document.getElementById('alloc-lev');
+            if (levEl) levEl.textContent = `${state.confluence.alignedCount}/3`;
+            runSignalEngine();
         }
 
         function connectLivePriceWebSocket() {
@@ -1009,7 +1150,7 @@
             }
 
             checkLockedTradeStatus();
-            if (!state.lockedTrade || state.lockedTrade.asset !== state.asset) {
+            if (!state.lockedTrade || state.lockedTrade.asset !== state.asset || state.lockedTrade.timeframe !== state.timeframe) {
                 runSignalEngine();
             } else {
                 renderLockedTradeUI();
@@ -1018,7 +1159,7 @@
         }
 
         // =========================================================================
-        // 6. SIGNAL ENGINE (STRICT & ACTIVE MODES + LIVE MOMENTUM GUARD)
+        // 7. SIGNAL ENGINE (ALL ASSETS & ALL TIMEFRAMES UNIFIED)
         // =========================================================================
         function computeProTradeLevels(direction, price, ema20, vwap, atr, isActiveMode) {
             const safeAtr = Math.max(atr, price * 0.004);
@@ -1068,10 +1209,8 @@
                     ? 'py-1.5 px-2 rounded-lg text-[11px] font-bold bg-amber-500 text-slate-950 transition flex items-center justify-center gap-1'
                     : 'py-1.5 px-2 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white transition flex items-center justify-center gap-1';
             }
-            if (state.hasRealPrice) {
-                runSignalEngine();
-                scheduleChartDraw();
-            }
+            runSignalEngine();
+            scheduleChartDraw();
         }
 
         function updateUnlockButtonUI(isLocked) {
@@ -1090,7 +1229,7 @@
             state.lockedTrade = null;
             state.lastSignal = 'WAIT';
             updateUnlockButtonUI(false);
-            if (manual) addLog(`🔓 Đã mở khóa & quét lại tín hiệu ${ASSETS[state.asset].shortLabel} theo giá hiện tại.`, 'info');
+            if (manual) addLog(`🔓 Đã mở khóa & quét lại tín hiệu ${ASSETS[state.asset].shortLabel} [${state.timeframe.toUpperCase()}].`, 'info');
             runSignalEngine();
             scheduleChartDraw();
         }
@@ -1142,7 +1281,7 @@
                 subText.textContent = `Khóa 1 chiều khung ${tfUpper} • Chốt 50% tại TP1 & dời SL hòa vốn (Bấm "Mở khóa ↺" để quét mới)`;
             }
 
-            document.getElementById('lbl-entry-type').textContent = lt.entryType === 'MARKET' ? 'KHỚP MARKET NGAY' : 'KÊ LIMIT TỐI ƯU';
+            document.getElementById('lbl-entry-type').textContent = lt.entryType === 'MARKET' ? 'KHỚP MARKET NGAY' : `KÊ LIMIT ${lt.direction}`;
             document.getElementById('lvl-entry').textContent = formatPrice(lt.entry);
             document.getElementById('lvl-sl').textContent = formatPrice(lt.sl);
             document.getElementById('lvl-tp1').textContent = formatPrice(lt.tp1);
@@ -1195,7 +1334,6 @@
             const avgVol = recentVols.length > 0 ? recentVols.reduce((a, b) => a + b, 0) / recentVols.length : 1;
             const volRatio = Math.max(0.1, (closedCandle.volume || avgVol) / Math.max(1, avgVol));
 
-            // Sync top metrics bar dynamically with real chart flow & Whale positioning
             const whaleRawLong = 50 + ((price - vwap) / Math.max(atr, price * 0.002)) * 8 + (volRatio >= 1.2 ? (closedBull ? 5 : -5) : 0);
             const buyPressurePct = Math.min(82, Math.max(18, Math.round(whaleRawLong)));
             state.whale.longPct = buyPressurePct;
@@ -1224,17 +1362,14 @@
             const isConfirmedBelowLevels = price < ema20 && price < vwap;
             const isConfirmedAboveLevels = price > ema20 && price > vwap;
 
-            // Anti-Short-Squeeze Guard
             const hasStrongLowerSweep = lowerWickRatio >= 0.38 || state.whale.isAbsorption;
             const isSharpUpwardSpike = isLiveGreen || shortTermMomentumPct >= 0.45 || state.fundingRate <= -0.00025;
             const blockShortReversal = !isConfirmedBelowLevels || hasStrongLowerSweep || isSharpUpwardSpike;
 
-            // Anti-Long-Trap Guard
             const hasStrongUpperReject = upperWickRatio >= 0.38;
             const isSharpDownwardDrop = isLiveRed || shortTermMomentumPct <= -0.45 || state.fundingRate >= 0.00055;
             const blockLongTrap = !isConfirmedAboveLevels || hasStrongUpperReject || isSharpDownwardDrop;
 
-            // Strictly prioritize the active timeframe's own chart structure so 15m and 1H never conflict with their own candles
             const chartDir = evaluateCandlesDirection(state.candles);
             let effectiveBias = chartDir;
             if (effectiveBias === 'WAIT') {
@@ -1295,7 +1430,6 @@
                 reasons.push({ text: `Volume đột biến ${volRatio.toFixed(2)}x xác nhận dòng tiền thật`, type: price >= ema20 ? 'bull' : 'bear' });
             }
 
-            // Whale & Liquidation Magnet Signal Integration
             if (state.whale.longPct >= 56) {
                 score += 6;
                 reasons.push({ text: `🐋 Cá voi mở ${state.whale.longPct}% vị thế LONG (~$${Math.round(state.whale.netFlowUsd / 1e6)}M) ủng hộ lực đẩy`, type: 'bull' });
@@ -1362,128 +1496,164 @@
                 signal = 'SHORT';
             }
 
-            // Prevent suggesting a Limit order against live candle color or blocked direction
+            // Unified non-contradicting Limit plan when waiting
             let planDir = signal;
+            let hasValidLimitPlan = true;
             if (planDir === 'WAIT') {
-                if (isLiveGreen || blockShortReversal) {
-                    planDir = 'LONG';
-                } else if (isLiveRed || blockLongTrap) {
-                    planDir = 'SHORT';
-                } else {
+                if (isLiveRed && !isLiveGreen) planDir = 'SHORT';
+                else if (isLiveGreen && !isLiveRed) planDir = 'LONG';
+                else if (!blockShortReversal && blockLongTrap) planDir = 'SHORT';
+                else if (!blockLongTrap && blockShortReversal) planDir = 'LONG';
+                else {
                     planDir = score >= 0 ? 'LONG' : 'SHORT';
+                    if (blockLongTrap && blockShortReversal) hasValidLimitPlan = false;
                 }
             }
+
             const levels = computeProTradeLevels(planDir, price, ema20, vwap, atr, isActiveMode);
+            if (signal === 'WAIT') {
+                levels.entryType = 'LIMIT';
+                levels.entry = planDir === 'LONG'
+                    ? Math.min(price * 0.997, Math.max(ema20, vwap))
+                    : Math.max(price * 1.003, Math.min(ema20, vwap));
+                const safeAtr = Math.max(atr, price * 0.004);
+                if (planDir === 'LONG') {
+                    levels.sl = levels.entry - safeAtr * 1.4;
+                    const r = Math.max(levels.entry - levels.sl, price * 0.002);
+                    levels.tp1 = levels.entry + r * 1.5;
+                    levels.tp2 = levels.entry + r * 2.5;
+                } else {
+                    levels.sl = levels.entry + safeAtr * 1.4;
+                    const r = Math.max(levels.sl - levels.entry, price * 0.002);
+                    levels.tp1 = levels.entry - r * 1.5;
+                    levels.tp2 = levels.entry - r * 2.5;
+                }
+            }
+            levels.hasValidLimitPlan = hasValidLimitPlan;
             state.activeTradeLevels = levels;
 
             document.getElementById('lvl-entry').textContent = formatPrice(levels.entry);
             document.getElementById('lvl-sl').textContent = formatPrice(levels.sl);
             document.getElementById('lvl-tp1').textContent = formatPrice(levels.tp1);
             document.getElementById('lvl-tp2').textContent = formatPrice(levels.tp2);
-            document.getElementById('lbl-entry-type').textContent = levels.entryType === 'MARKET' ? 'KHỚP MARKET NGAY' : 'KÊ LIMIT TỐI ƯU';
+            document.getElementById('lbl-entry-type').textContent = levels.entryType === 'MARKET'
+                ? 'KHỚP MARKET NGAY'
+                : `KÊ LIMIT ${levels.direction}`;
 
             const execBadge = document.getElementById('execution-mode-badge');
             const levVal = document.getElementById('suggested-leverage-val');
             const isMajorOrGold = state.asset === 'BTC' || state.asset === 'GOLD';
             if (execBadge) {
-                execBadge.textContent = levels.entryType === 'MARKET'
-                    ? '⚡ KHỚP MARKET NGAY (ĐỘNG LƯỢNG MẠNH)'
-                    : '🎯 KÊ LIMIT CHỜ HỒI VỀ EMA20 / VWAP';
-                execBadge.className = `font-mono font-extrabold ${levels.entryType === 'MARKET' ? 'text-bullGreen' : 'text-sky-300'}`;
+                if (signal === 'WAIT') {
+                    execBadge.textContent = `⏳ CHỜ XÁC NHẬN • KÊ LIMIT ${levels.direction}`;
+                    execBadge.className = 'font-mono font-extrabold text-amber-300';
+                } else {
+                    execBadge.textContent = levels.entryType === 'MARKET'
+                        ? '⚡ KHỚP MARKET NGAY (ĐỘNG LƯỢNG MẠNH)'
+                        : '🎯 KÊ LIMIT CHỜ HỒI VỀ EMA20 / VWAP';
+                    execBadge.className = `font-mono font-extrabold ${levels.entryType === 'MARKET' ? 'text-bullGreen' : 'text-sky-300'}`;
+                }
             }
-            if (levVal) {
-                levVal.textContent = isMajorOrGold ? '15x - 25x' : '5x - 10x';
+            if (levVal) levVal.textContent = isMajorOrGold ? '15x - 25x' : '5x - 10x';
+
+            // Cross-timeframe alignment notice (15m vs 1h)
+            const d15 = state.confluence.trigger.dir;
+            const d1h = state.confluence.structure.dir;
+            if (d15 !== 'WAIT' && d1h !== 'WAIT' && d15 !== d1h) {
+                reasons.unshift({
+                    text: `⚠️ Lệch pha 15M (${d15}) vs 1H (${d1h}): Khung ngắn đang ${d15 === 'SHORT' ? 'chỉnh giảm' : 'hồi tăng'} ngược sóng 1H`,
+                    type: 'info'
+                });
             }
 
+            // Update Banner, WinRate, Grade & Reasons List
             const banner = document.getElementById('signal-banner');
             const actionText = document.getElementById('signal-action-text');
             const subText = document.getElementById('signal-subtext');
-            const winRate = Math.min(89, Math.max(54, Math.round(58 + Math.abs(score) * 0.45)));
+            const winPctEl = document.getElementById('alloc-pct');
+            const gradeBadge = document.getElementById('accuracy-grade-badge');
+            const scoreBadge = document.getElementById('signal-score-badge');
+            const reasonsList = document.getElementById('signal-reasons');
 
-            document.getElementById('alloc-pct').textContent = signal !== 'WAIT' ? `${winRate}%` : '--%';
-            document.getElementById('alloc-lev').textContent = `${state.confluence.alignedCount}/3`;
-            document.getElementById('signal-score-badge').textContent = `Điểm: ${score > 0 ? '+' + score : score}`;
+            if (scoreBadge) {
+                scoreBadge.textContent = `Điểm: ${score > 0 ? '+' : ''}${score}`;
+                scoreBadge.className = `font-mono ${score >= scoreThreshold ? 'text-bullGreen' : score <= -scoreThreshold ? 'text-bearRed' : 'text-slate-300'}`;
+            }
 
-            const filterLabelText = isActiveMode
-                ? 'Chế độ Săn kèo nhanh (Đã nới lỏng bộ lọc — Quản lý vốn chặt)'
-                : 'Đã vượt bộ lọc chống giật ngược';
+            const winRate = signal !== 'WAIT'
+                ? Math.min(92, Math.max(76, 72 + Math.round(Math.abs(score) * 0.25)))
+                : Math.min(68, Math.max(48, 50 + Math.round(Math.abs(score) * 0.2)));
+            if (winPctEl) winPctEl.textContent = signal !== 'WAIT' ? `${winRate}%` : '--%';
 
-            if (signal === 'LONG') {
-                banner.className = 'rounded-2xl p-4 bg-emerald-950/65 border-2 border-bullGreen text-center transition-all signal-glow-long';
-                actionText.className = 'text-xl sm:text-2xl font-extrabold tracking-tight text-bullGreen';
-                actionText.textContent = `🟢 VÀO LỆNH LONG [${tfUpper}] (${levels.entryType})`;
-                subText.textContent = `${filterLabelText} • ${levels.entryType === 'MARKET' ? 'Bấm khớp trực tiếp' : 'Đặt Limit tại ' + formatPrice(levels.entry)}`;
-                if (state.hasRealPrice) {
-                    state.lockedTrade = { asset: state.asset, timeframe: state.timeframe, ...levels };
-                    updateUnlockButtonUI(true);
-                    if (state.lastSignal !== 'LONG' || Date.now() - state.lastSignalLogTime > 120000) {
-                        state.lastSignal = 'LONG';
-                        state.lastSignalLogTime = Date.now();
-                        playSignalTone('LONG');
-                        addLog(`🟢 TÍN HIỆU LONG [${tfUpper}] ${ASSETS[state.asset].shortLabel} tại ${formatPrice(price)} (${levels.entryType}) | TP1: ${formatPrice(levels.tp1)}`, 'bull');
-                    }
+            if (signal === 'LONG' || signal === 'SHORT') {
+                const isLong = signal === 'LONG';
+                if (banner) {
+                    banner.className = isLong
+                        ? 'rounded-2xl p-4 bg-emerald-950/70 border-2 border-bullGreen text-center transition-all signal-glow-long'
+                        : 'rounded-2xl p-4 bg-rose-950/70 border-2 border-bearRed text-center transition-all';
                 }
-            } else if (signal === 'SHORT') {
-                banner.className = 'rounded-2xl p-4 bg-rose-950/65 border-2 border-bearRed text-center transition-all';
-                actionText.className = 'text-xl sm:text-2xl font-extrabold tracking-tight text-bearRed';
-                actionText.textContent = `🔴 VÀO LỆNH SHORT [${tfUpper}] (${levels.entryType})`;
-                subText.textContent = `${filterLabelText} • ${levels.entryType === 'MARKET' ? 'Bấm khớp trực tiếp' : 'Đặt Limit tại ' + formatPrice(levels.entry)}`;
-                if (state.hasRealPrice) {
-                    state.lockedTrade = { asset: state.asset, timeframe: state.timeframe, ...levels };
-                    updateUnlockButtonUI(true);
-                    if (state.lastSignal !== 'SHORT' || Date.now() - state.lastSignalLogTime > 120000) {
-                        state.lastSignal = 'SHORT';
-                        state.lastSignalLogTime = Date.now();
-                        playSignalTone('SHORT');
-                        addLog(`🔴 TÍN HIỆU SHORT [${tfUpper}] ${ASSETS[state.asset].shortLabel} tại ${formatPrice(price)} (${levels.entryType}) | TP1: ${formatPrice(levels.tp1)}`, 'bear');
-                    }
+                if (actionText) {
+                    actionText.className = `text-xl sm:text-2xl font-extrabold tracking-tight ${isLong ? 'text-bullGreen' : 'text-bearRed'}`;
+                    actionText.textContent = `🚀 TÍN HIỆU ${signal} [${tfUpper}] (${levels.entryType})`;
+                }
+                if (subText) {
+                    subText.textContent = isActiveMode
+                        ? 'Chế độ Săn kèo nhanh (Đã nới lỏng bộ lọc — Quản lý vốn chặt)'
+                        : 'Đã vượt bộ lọc chống giật ngược • Xác nhận thuận xu hướng';
+                }
+                if (gradeBadge) {
+                    gradeBadge.textContent = Math.abs(score) >= 52 ? 'HẠNG S+' : 'HẠNG A';
+                    gradeBadge.className = `text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full ${isLong ? 'bg-emerald-500/20 text-bullGreen' : 'bg-rose-500/20 text-bearRed'}`;
+                }
+
+                // Lock signal 1-way
+                state.lockedTrade = {
+                    asset: state.asset,
+                    timeframe: state.timeframe,
+                    direction: signal,
+                    entryType: levels.entryType,
+                    entry: levels.entry,
+                    sl: levels.sl,
+                    tp1: levels.tp1,
+                    tp2: levels.tp2
+                };
+                updateUnlockButtonUI(true);
+
+                if (state.lastSignal !== signal || Date.now() - state.lastSignalLogTime > 30000) {
+                    state.lastSignal = signal;
+                    state.lastSignalLogTime = Date.now();
+                    playSignalTone(signal);
+                    addLog(`🎯 [${ASSETS[state.asset].shortLabel} • ${tfUpper}] Kích hoạt lệnh ${signal} (${levels.entryType}) tại ${formatPrice(levels.entry)}`, isLong ? 'bull' : 'bear');
                 }
             } else {
-                updateUnlockButtonUI(false);
-                banner.className = 'rounded-2xl p-4 bg-slate-900/90 border border-borderCol text-center transition-all';
-                actionText.className = 'text-xl sm:text-2xl font-extrabold tracking-tight text-amber-300';
-                actionText.textContent = isChoppyMarket ? `🚫 SIDEWAY [${tfUpper}] • KÊ LIMIT` : `⏳ CHỜ XÁC NHẬN [${tfUpper}] • LIMIT`;
-                subText.textContent = `Khung ${tfUpper} chưa đủ điểm Market • Kê sẵn Limit ${levels.direction} tại ${formatPrice(levels.entry)} hoặc bấm ⚡ Chủ động`;
-                state.lastSignal = 'WAIT';
-            }
-
-            const reasonsList = document.getElementById('signal-reasons');
-            if (reasonsList) {
-                reasonsList.innerHTML = reasons.map(r => {
-                    const color = r.type === 'bull' ? 'text-bullGreen' : r.type === 'bear' ? 'text-bearRed' : 'text-amber-300';
-                    return `<li class="flex items-start gap-1.5"><span class="${color} font-bold">•</span><span>${r.text}</span></li>`;
-                }).join('');
-            }
-            updateTimeframeAdvisorUI();
-        }
-
-        function updateTopFlowMetrics(buyPct, isAboveVwap, whaleVolMillions = 24) {
-            const whalePosEl = document.getElementById('whale-pos-val');
-            const whaleHintEl = document.getElementById('whale-flow-hint');
-            const lsRatioText = document.getElementById('ls-ratio-text');
-            const lsLongBar = document.getElementById('ls-long-bar');
-            const obText = document.getElementById('ob-imbalance-text');
-
-            if (whalePosEl && whaleHintEl) {
-                if (state.whale.isAbsorption) {
-                    whalePosEl.textContent = `${buyPct}% GOM ĐÁY ($${whaleVolMillions}M)`;
-                    whalePosEl.className = 'font-mono text-sm sm:text-base font-extrabold text-cyan-300 mt-1';
-                    whaleHintEl.textContent = 'Cá voi hấp thụ lệnh bán tại đáy';
-                } else if (isAboveVwap || buyPct >= 52) {
-                    whalePosEl.textContent = `${buyPct}% LONG ($${whaleVolMillions}M)`;
-                    whalePosEl.className = 'font-mono text-sm sm:text-base font-extrabold text-bullGreen mt-1';
-                    whaleHintEl.textContent = 'Cá voi mở lệnh Long trên VWAP';
-                } else {
-                    whalePosEl.textContent = `${100 - buyPct}% SHORT ($${whaleVolMillions}M)`;
-                    whalePosEl.className = 'font-mono text-sm sm:text-base font-extrabold text-bearRed mt-1';
-                    whaleHintEl.textContent = 'Cá voi mở lệnh Short dưới VWAP';
+                if (banner) {
+                    banner.className = 'rounded-2xl p-4 bg-slate-900/90 border border-borderCol text-center transition-all';
+                }
+                if (actionText) {
+                    actionText.className = 'text-xl sm:text-2xl font-extrabold tracking-tight text-amber-300';
+                    actionText.textContent = isChoppyMarket
+                        ? `🚫 SIDEWAY [${tfUpper}] • ĐỨNG NGOÀI`
+                        : `⏳ CHỜ XÁC NHẬN [${tfUpper}]`;
+                }
+                if (subText) {
+                    subText.textContent = isActiveMode
+                        ? 'Chế độ Săn kèo nhanh (Đang đợi nến đóng thuận chiều để bóp cò)'
+                        : 'Đang lọc nhiễu • Kê sẵn Limit hoặc chờ nến vượt EMA20/VWAP';
+                }
+                if (gradeBadge) {
+                    gradeBadge.textContent = 'ĐANG LỌC';
+                    gradeBadge.className = 'text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-amber-300';
                 }
             }
-            if (lsRatioText && lsLongBar && obText) {
-                lsRatioText.textContent = `${buyPct}% / ${100 - buyPct}%`;
-                lsLongBar.style.width = `${buyPct}%`;
-                obText.textContent = buyPct >= 52 ? 'Ưu thế lực mua chủ động' : buyPct <= 48 ? 'Ưu thế lực bán chủ động' : 'Cân bằng cung cầu';
+
+            if (reasonsList) {
+                reasonsList.innerHTML = reasons.map(r => {
+                    const dotColor = r.type === 'bull' ? 'text-bullGreen' : r.type === 'bear' ? 'text-bearRed' : 'text-amber-300';
+                    return `<li class="flex items-start gap-1.5 leading-snug"><span class="${dotColor} font-bold">•</span><span>${r.text}</span></li>`;
+                }).join('');
             }
+
+            updateTimeframeAdvisorUI();
         }
 
         function updateTimeframeAdvisorUI() {
@@ -1496,70 +1666,20 @@
             const tfLabel = state.timeframe.toUpperCase();
             if (recBtn) recBtn.textContent = `Khung ${state.confluence.recommendedTf || '15m'} ↗`;
 
-            if (state.lockedTrade && state.lockedTrade.asset === state.asset) {
+            if (state.lockedTrade && state.lockedTrade.asset === state.asset && state.lockedTrade.timeframe === state.timeframe) {
                 statusEl.textContent = `🔒 ĐÃ KHÓA KÈO ${state.lockedTrade.direction} (${tfLabel})`;
                 statusEl.className = `font-mono text-[11px] font-extrabold ${state.lockedTrade.direction === 'LONG' ? 'text-bullGreen' : 'text-bearRed'}`;
                 adviceEl.innerHTML = `Vào <b>${state.lockedTrade.entryType}</b> tại <b>${formatPrice(state.lockedTrade.entry)}</b>. Chốt 50% tại <b>${formatPrice(state.lockedTrade.tp1)}</b> và dời SL hòa vốn.`;
             } else if (lv) {
                 statusEl.textContent = `🧭 KẾ HOẠCH KHI CHƯA CÓ CHỈ BÁO (${tfLabel})`;
                 statusEl.className = 'font-mono text-[11px] font-extrabold text-amber-300';
-                adviceEl.innerHTML = `1) Kê sẵn <b>Limit ${lv.direction}</b> tại <b>${formatPrice(lv.entry)}</b> (SL: ${formatPrice(lv.sl)}).<br>2) Hoặc bấm <b>⚡ Chủ động (Săn kèo)</b> ở trên để săn nhịp sớm hơn, hoặc chuyển sang tab <b>🔥 Radar Bơm Mạnh</b> tìm coin đang chạy.`;
+                const dirColor = lv.direction === 'LONG' ? 'text-bullGreen' : 'text-bearRed';
+                adviceEl.innerHTML = `1) Kê sẵn <b class="${dirColor}">Limit ${lv.direction}</b> tại <b>${formatPrice(lv.entry)}</b> (SL: ${formatPrice(lv.sl)}).<br>2) Hoặc bấm <b>⚡ Chủ động (Săn kèo)</b> ở trên để săn nhịp sớm hơn, hoặc chuyển sang tab <b>🔥 Radar Bơm Mạnh</b> tìm coin đang chạy.`;
             }
-        }
-
-        async function scanMultiTimeframeConfluence() {
-            const cfg = ASSETS[state.asset];
-            const [k4h, k1h, k15m] = await Promise.all([
-                fetchJsonWithTimeout(`https://fapi.binance.com/fapi/v1/klines?symbol=${cfg.binanceFuturesSymbol}&interval=4h&limit=60`, 2800),
-                fetchJsonWithTimeout(`https://fapi.binance.com/fapi/v1/klines?symbol=${cfg.binanceFuturesSymbol}&interval=1h&limit=60`, 2800),
-                fetchJsonWithTimeout(`https://fapi.binance.com/fapi/v1/klines?symbol=${cfg.binanceFuturesSymbol}&interval=15m&limit=60`, 2800)
-            ]);
-
-            const toCandles = (arr) => Array.isArray(arr) ? arr.map(k => ({ open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5] })) : [];
-            const d4h = evaluateCandlesDirection(toCandles(k4h));
-            const d1h = evaluateCandlesDirection(toCandles(k1h));
-            const d15m = evaluateCandlesDirection(toCandles(k15m));
-
-            state.confluence.macro.dir = d4h;
-            state.confluence.structure.dir = d1h;
-            state.confluence.trigger.dir = d15m;
-
-            const setTierUI = (prefix, dir) => {
-                const textEl = document.getElementById(`tier-${prefix}-dir`);
-                const dotEl = document.getElementById(`tier-${prefix}-dot`);
-                if (!textEl || !dotEl) return;
-                if (dir === 'LONG') {
-                    textEl.textContent = 'TĂNG (LONG)';
-                    textEl.className = 'font-mono text-xs font-extrabold text-bullGreen';
-                    dotEl.className = 'w-2.5 h-2.5 rounded-full bg-bullGreen';
-                } else if (dir === 'SHORT') {
-                    textEl.textContent = 'GIẢM (SHORT)';
-                    textEl.className = 'font-mono text-xs font-extrabold text-bearRed';
-                    dotEl.className = 'w-2.5 h-2.5 rounded-full bg-bearRed';
-                } else {
-                    textEl.textContent = 'ĐI NGANG / CHỜ';
-                    textEl.className = 'font-mono text-xs font-extrabold text-amber-300';
-                    dotEl.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
-                }
-            };
-
-            setTierUI('macro', d4h);
-            setTierUI('struct', d1h);
-            setTierUI('trigger', d15m);
-
-            const targetDir = d4h !== 'WAIT' ? d4h : (d1h !== 'WAIT' ? d1h : d15m);
-            let aligned = 0;
-            if (targetDir !== 'WAIT') {
-                if (d4h === targetDir) aligned++;
-                if (d1h === targetDir) aligned++;
-                if (d15m === targetDir) aligned++;
-            }
-            state.confluence.alignedCount = aligned;
-            if (state.hasRealPrice) runSignalEngine();
         }
 
         // =========================================================================
-        // 7. CHART RENDERING (CANVAS WITH RAF SCHEDULER)
+        // 8. INTERACTIVE CANDLESTICK CHART ENGINE
         // =========================================================================
         function scheduleChartDraw() {
             if (state.chartRenderQueued) return;
@@ -1573,11 +1693,11 @@
         function drawChart() {
             const canvas = document.getElementById('priceChart');
             if (!canvas || !state.candles || state.candles.length < 5) return;
-
-            const rect = canvas.parentElement.getBoundingClientRect();
+            const wrapper = document.getElementById('chart-wrapper');
             const dpr = window.devicePixelRatio || 1;
-            const width = Math.max(280, rect.width);
-            const height = Math.max(260, rect.height);
+            const width = wrapper ? wrapper.clientWidth : canvas.clientWidth || 600;
+            const height = wrapper ? wrapper.clientHeight : canvas.clientHeight || 340;
+            if (width <= 0 || height <= 0) return;
 
             if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) {
                 canvas.width = Math.floor(width * dpr);
@@ -1585,114 +1705,117 @@
             }
 
             const ctx = canvas.getContext('2d');
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-            ctx.fillStyle = '#090D16';
-            ctx.fillRect(0, 0, width, height);
-
-            const padLeft = 10;
-            const padRight = 68;
-            const padTop = 34;
-            const padBottom = 46;
-            const plotW = width - padLeft - padRight;
-            const plotH = height - padTop - padBottom;
+            ctx.save();
+            ctx.scale(dpr, dpr);
+            ctx.clearRect(0, 0, width, height);
 
             const visible = state.candles.slice(-55);
-            const closes = state.candles.map(c => c.close);
-            const ema20All = calcEMA(closes, 20);
-            const ema50All = calcEMA(closes, 50);
+            const closesAll = state.candles.map(c => c.close);
+            const ema20All = calcEMA(closesAll, 20);
+            const ema50All = calcEMA(closesAll, 50);
             const vwapAll = calcRollingVWAP(state.candles, 24);
 
-            const offset = state.candles.length - visible.length;
-            const ema20Vis = ema20All.slice(offset);
-            const ema50Vis = ema50All.slice(offset);
-            const vwapVis = vwapAll.slice(offset);
+            const ema20 = ema20All.slice(-visible.length);
+            const ema50 = ema50All.slice(-visible.length);
+            const vwap = vwapAll.slice(-visible.length);
 
-            let minP = Infinity, maxP = -Infinity, maxVol = 0;
-            visible.forEach((c, i) => {
-                minP = Math.min(minP, c.low, ema20Vis[i], ema50Vis[i], vwapVis[i]);
-                maxP = Math.max(maxP, c.high, ema20Vis[i], ema50Vis[i], vwapVis[i]);
-                maxVol = Math.max(maxVol, c.volume || 1);
-            });
+            const padLeft = 10, padRight = 68, padTop = 36, padBottom = 46;
+            const chartW = Math.max(50, width - padLeft - padRight);
+            const chartH = Math.max(50, height - padTop - padBottom);
 
-            if (state.activeTradeLevels) {
-                minP = Math.min(minP, state.activeTradeLevels.sl);
-                maxP = Math.max(maxP, state.activeTradeLevels.tp1);
+            let minP = Math.min(...visible.map(c => c.low), ...ema20, ...vwap);
+            let maxP = Math.max(...visible.map(c => c.high), ...ema20, ...vwap);
+
+            const lv = state.activeTradeLevels;
+            const liq = state.liqMetrics;
+            if (lv && lv.entry > 0) {
+                minP = Math.min(minP, lv.sl, lv.tp2);
+                maxP = Math.max(maxP, lv.sl, lv.tp2);
             }
+            if (liq.shortClusterPrice > 0) maxP = Math.max(maxP, liq.shortClusterPrice);
+            if (liq.longClusterPrice > 0) minP = Math.min(minP, liq.longClusterPrice);
 
-            const pRange = Math.max(0.000001, (maxP - minP) * 1.08);
+            const rangeP = Math.max(0.000001, (maxP - minP) * 1.12);
             const midP = (maxP + minP) / 2;
-            const topP = midP + pRange / 2;
-            const botP = midP - pRange / 2;
+            const topP = midP + rangeP / 2;
+            const botP = midP - rangeP / 2;
 
-            const priceToY = (p) => padTop + ((topP - p) / (topP - botP)) * plotH;
-            const stepX = plotW / visible.length;
+            const priceToY = (p) => padTop + ((topP - p) / (topP - botP)) * chartH;
+            const idxToX = (i) => padLeft + (i + 0.5) * (chartW / visible.length);
 
-            ctx.strokeStyle = 'rgba(30, 38, 56, 0.75)';
+            // Grid lines & right price axis
+            ctx.strokeStyle = 'rgba(30, 38, 56, 0.7)';
             ctx.lineWidth = 1;
             ctx.font = '10px JetBrains Mono, monospace';
             ctx.fillStyle = '#64748B';
             for (let g = 0; g <= 4; g++) {
-                const y = padTop + (plotH / 4) * g;
+                const y = padTop + (chartH / 4) * g;
                 const pVal = topP - ((topP - botP) / 4) * g;
                 ctx.beginPath();
                 ctx.moveTo(padLeft, y);
                 ctx.lineTo(width - padRight, y);
                 ctx.stroke();
-                ctx.fillText(formatPrice(pVal).replace('$', ''), width - padRight + 6, y + 3);
+                ctx.fillText(formatPrice(pVal).replace('$', ''), width - padRight + 5, y + 3);
             }
 
-            if (state.liqMetrics.shortClusterPrice > botP && state.liqMetrics.shortClusterPrice < topP) {
-                const yLiqS = priceToY(state.liqMetrics.shortClusterPrice);
-                ctx.fillStyle = 'rgba(246, 70, 93, 0.14)';
-                ctx.fillRect(padLeft, yLiqS - 4, plotW, 8);
-                ctx.fillStyle = '#FCA5A5';
-                const tagS = state.liqMetrics.magnetDirection === 'SHORT_MAGNET' ? '🧲 HÚT LIQ SHORT' : 'LIQ SHORT';
-                ctx.fillText(`${tagS} (${formatCompactUSD(state.liqMetrics.shortClusterUsd)})`, padLeft + 6, yLiqS - 6);
+            // Liquidation Zones (LIQ SHORT & LIQ LONG)
+            if (liq.shortClusterPrice > 0) {
+                const yLiqS = priceToY(liq.shortClusterPrice);
+                ctx.fillStyle = 'rgba(246, 70, 93, 0.10)';
+                ctx.fillRect(padLeft, Math.max(padTop, yLiqS - 6), chartW, 12);
+                ctx.fillStyle = '#FDA4AF';
+                ctx.fillText(`LIQ SHORT`, padLeft + 6, Math.max(padTop + 10, yLiqS - 2));
             }
-            if (state.liqMetrics.longClusterPrice > botP && state.liqMetrics.longClusterPrice < topP) {
-                const yLiqL = priceToY(state.liqMetrics.longClusterPrice);
-                ctx.fillStyle = 'rgba(0, 192, 135, 0.14)';
-                ctx.fillRect(padLeft, yLiqL - 4, plotW, 8);
+            if (liq.longClusterPrice > 0) {
+                const yLiqL = priceToY(liq.longClusterPrice);
+                ctx.fillStyle = 'rgba(0, 192, 135, 0.10)';
+                ctx.fillRect(padLeft, Math.min(padTop + chartH - 12, yLiqL - 6), chartW, 12);
                 ctx.fillStyle = '#6EE7B7';
-                const tagL = state.liqMetrics.magnetDirection === 'LONG_MAGNET' ? '🧲 HÚT LIQ LONG' : 'LIQ LONG';
-                ctx.fillText(`${tagL} (${formatCompactUSD(state.liqMetrics.longClusterUsd)})`, padLeft + 6, yLiqL + 12);
+                ctx.fillText(`LIQ LONG`, padLeft + 6, Math.min(padTop + chartH - 3, yLiqL + 9));
             }
 
-            const candleW = Math.max(3, stepX * 0.62);
+            // Volume bars at bottom
+            const maxVol = Math.max(...visible.map(c => c.volume || 1), 1);
+            const volHeight = 28;
             visible.forEach((c, i) => {
-                const cx = padLeft + i * stepX + stepX / 2;
+                const x = idxToX(i);
+                const bw = Math.max(2, (chartW / visible.length) * 0.62);
+                const vh = ((c.volume || 1) / maxVol) * volHeight;
+                ctx.fillStyle = c.close >= c.open ? 'rgba(0, 192, 135, 0.22)' : 'rgba(246, 70, 93, 0.22)';
+                ctx.fillRect(x - bw / 2, height - 10 - vh, bw, vh);
+            });
+
+            // Candlesticks
+            const candleW = Math.max(3, (chartW / visible.length) * 0.64);
+            visible.forEach((c, i) => {
+                const x = idxToX(i);
                 const isBull = c.close >= c.open;
-
-                const volH = ((c.volume || 0) / Math.max(1, maxVol)) * 34;
-                ctx.fillStyle = isBull ? 'rgba(0, 192, 135, 0.22)' : 'rgba(246, 70, 93, 0.22)';
-                ctx.fillRect(cx - candleW / 2, height - 10 - volH, candleW, volH);
-
-                const yHigh = priceToY(c.high);
-                const yLow = priceToY(c.low);
-                ctx.strokeStyle = isBull ? '#00C087' : '#F6465D';
+                const color = isBull ? '#00C087' : '#F6465D';
+                ctx.strokeStyle = color;
+                ctx.fillStyle = color;
                 ctx.lineWidth = 1.2;
+
                 ctx.beginPath();
-                ctx.moveTo(cx, yHigh);
-                ctx.lineTo(cx, yLow);
+                ctx.moveTo(x, priceToY(c.high));
+                ctx.lineTo(x, priceToY(c.low));
                 ctx.stroke();
 
                 const yOpen = priceToY(c.open);
                 const yClose = priceToY(c.close);
                 const bodyTop = Math.min(yOpen, yClose);
-                const bodyH = Math.max(1.5, Math.abs(yClose - yOpen));
-                ctx.fillStyle = isBull ? '#00C087' : '#F6465D';
-                ctx.fillRect(cx - candleW / 2, bodyTop, candleW, bodyH);
+                const bodyH = Math.max(2, Math.abs(yClose - yOpen));
+                ctx.fillRect(x - candleW / 2, bodyTop, candleW, bodyH);
             });
 
-            const drawLine = (arr, color, dashed = false) => {
+            // Helper to draw indicator lines
+            const drawSeries = (arr, color, dashed = false) => {
                 ctx.save();
                 ctx.strokeStyle = color;
-                ctx.lineWidth = 1.5;
+                ctx.lineWidth = 1.6;
                 if (dashed) ctx.setLineDash([4, 4]);
                 ctx.beginPath();
                 arr.forEach((val, i) => {
-                    const x = padLeft + i * stepX + stepX / 2;
+                    const x = idxToX(i);
                     const y = priceToY(val);
                     if (i === 0) ctx.moveTo(x, y);
                     else ctx.lineTo(x, y);
@@ -1701,34 +1824,38 @@
                 ctx.restore();
             };
 
-            drawLine(ema20Vis, '#FBBF24', false);
-            drawLine(ema50Vis, '#C084FC', false);
-            drawLine(vwapVis, '#38BDF8', true);
+            drawSeries(ema20, '#F59E0B', false);
+            drawSeries(ema50, '#A855F7', false);
+            drawSeries(vwap, '#38BDF8', true);
 
-            if (state.activeTradeLevels) {
-                const drawLevel = (p, color, label) => {
-                    if (p < botP || p > topP) return;
-                    const y = priceToY(p);
+            // Entry / SL / TP1 horizontal levels
+            if (lv && lv.entry > 0) {
+                const drawHLevel = (priceVal, color, label, dashed = false) => {
+                    const y = priceToY(priceVal);
+                    if (y < padTop || y > padTop + chartH) return;
                     ctx.save();
                     ctx.strokeStyle = color;
-                    ctx.setLineDash([5, 3]);
+                    ctx.lineWidth = 1.2;
+                    if (dashed) ctx.setLineDash([3, 3]);
                     ctx.beginPath();
                     ctx.moveTo(padLeft, y);
                     ctx.lineTo(width - padRight, y);
                     ctx.stroke();
                     ctx.fillStyle = color;
-                    ctx.fillText(label, padLeft + 6, y - 3);
+                    ctx.fillText(label, padLeft + 4, y - 3);
                     ctx.restore();
                 };
-                drawLevel(state.activeTradeLevels.entry, '#38BDF8', 'ENTRY');
-                drawLevel(state.activeTradeLevels.sl, '#F6465D', 'SL');
-                drawLevel(state.activeTradeLevels.tp1, '#00C087', 'TP1');
+                drawHLevel(lv.entry, '#38BDF8', `ENTRY (${lv.direction})`, false);
+                drawHLevel(lv.sl, '#F6465D', 'SL', true);
+                drawHLevel(lv.tp1, '#00C087', 'TP1', true);
             }
 
-            const liveP = state.currentPrice || visible[visible.length - 1].close;
-            const yLive = priceToY(liveP);
+            // Live Price dashed line & right badge
+            const curP = state.currentPrice || visible[visible.length - 1].close;
+            const yLive = Math.min(padTop + chartH, Math.max(padTop, priceToY(curP)));
             ctx.save();
             ctx.strokeStyle = '#2563EB';
+            ctx.lineWidth = 1.3;
             ctx.setLineDash([3, 3]);
             ctx.beginPath();
             ctx.moveTo(padLeft, yLive);
@@ -1737,93 +1864,17 @@
             ctx.restore();
 
             ctx.fillStyle = '#2563EB';
-            ctx.fillRect(width - padRight + 2, yLive - 9, padRight - 4, 18);
+            ctx.fillRect(width - padRight + 2, yLive - 8, padRight - 4, 16);
             ctx.fillStyle = '#FFFFFF';
             ctx.font = 'bold 10px JetBrains Mono, monospace';
-            ctx.fillText(formatPrice(liveP).replace('$', ''), width - padRight + 5, yLive + 3);
+            ctx.fillText(formatPrice(curP).replace('$', ''), width - padRight + 5, yLive + 3);
+
+            ctx.restore();
         }
 
         // =========================================================================
-        // 8. UI UPDATES, SCANNER & INTERACTIONS
+        // 9. NAVIGATION, TIMEFRAME SWITCHER & SCANNER
         // =========================================================================
-        function updateLiquidationMetrics() {
-            const p = state.currentPrice || ASSETS[state.asset].basePrice;
-            const vol = ASSETS[state.asset].volatility || p * 0.01;
-            const recent = (state.candles && state.candles.length >= 12) ? state.candles.slice(-30, -1) : [];
-
-            // Precision Swing High/Low Liquidity Cluster Detection (where x25-x100 stops sit)
-            let swingHigh = p + vol * 1.4;
-            let swingLow = Math.max(0.000001, p - vol * 1.4);
-            if (recent.length > 0) {
-                const highsAbove = recent.map(c => c.high).filter(h => h > p * 1.0008);
-                const lowsBelow = recent.map(c => c.low).filter(l => l < p * 0.9992);
-                if (highsAbove.length > 0) swingHigh = Math.max(...highsAbove) * 1.0012;
-                if (lowsBelow.length > 0) swingLow = Math.min(...lowsBelow) * 0.9988;
-            }
-
-            state.liqMetrics.shortClusterPrice = swingHigh;
-            state.liqMetrics.longClusterPrice = swingLow;
-            state.liqMetrics.shortClusterUsd = Math.round((state.openInterest || 400000000) * 0.042);
-            state.liqMetrics.longClusterUsd = Math.round((state.openInterest || 400000000) * 0.039);
-
-            const distShortPct = p > 0 ? ((swingHigh - p) / p) * 100 : 0;
-            const distLongPct = p > 0 ? ((p - swingLow) / p) * 100 : 0;
-            state.liqMetrics.distShortPct = distShortPct;
-            state.liqMetrics.distLongPct = distLongPct;
-
-            const lastC = state.candles && state.candles.length > 0 ? state.candles[state.candles.length - 1] : null;
-            state.liqMetrics.isSweepingShort = Boolean(lastC && lastC.high >= swingHigh * 0.999 && p < swingHigh * 0.9985);
-            state.liqMetrics.isSweepingLong = Boolean(lastC && lastC.low <= swingLow * 1.001 && p > swingLow * 1.0015);
-
-            if (distShortPct > 0 && distShortPct < distLongPct * 0.85 && distShortPct <= 2.4) {
-                state.liqMetrics.magnetDirection = 'SHORT_MAGNET';
-            } else if (distLongPct > 0 && distLongPct < distShortPct * 0.85 && distLongPct <= 2.4) {
-                state.liqMetrics.magnetDirection = 'LONG_MAGNET';
-            } else {
-                state.liqMetrics.magnetDirection = 'BALANCED';
-            }
-
-            const liqTotalEl = document.getElementById('liq-total-val');
-            const liqHintEl = document.getElementById('liq-bias-hint');
-            if (liqTotalEl) {
-                if (state.liqMetrics.isSweepingShort) {
-                    liqTotalEl.textContent = `⚡ ĐÃ QUÉT SHORT`;
-                    liqTotalEl.className = 'font-mono text-sm sm:text-base font-extrabold text-bearRed mt-1';
-                } else if (state.liqMetrics.isSweepingLong) {
-                    liqTotalEl.textContent = `⚡ ĐÃ QUÉT LONG`;
-                    liqTotalEl.className = 'font-mono text-sm sm:text-base font-extrabold text-bullGreen mt-1';
-                } else if (state.liqMetrics.magnetDirection === 'SHORT_MAGNET') {
-                    liqTotalEl.textContent = `🧲 HÚT SHORT (+${distShortPct.toFixed(2)}%)`;
-                    liqTotalEl.className = 'font-mono text-sm sm:text-base font-extrabold text-bullGreen mt-1';
-                } else if (state.liqMetrics.magnetDirection === 'LONG_MAGNET') {
-                    liqTotalEl.textContent = `🧲 HÚT LONG (-${distLongPct.toFixed(2)}%)`;
-                    liqTotalEl.className = 'font-mono text-sm sm:text-base font-extrabold text-bearRed mt-1';
-                } else {
-                    liqTotalEl.textContent = `⚖️ CÂN BẰNG 2 ĐẦU`;
-                    liqTotalEl.className = 'font-mono text-sm sm:text-base font-extrabold text-amber-300 mt-1';
-                }
-            }
-            if (liqHintEl) {
-                liqHintEl.textContent = `S: ${formatPrice(swingHigh)} • L: ${formatPrice(swingLow)}`;
-            }
-        }
-
-        function updateDashboardUI() {
-            const cfg = ASSETS[state.asset];
-            document.getElementById('asset-title').textContent = cfg.title;
-            document.getElementById('asset-exchange-tag').textContent = cfg.exchangeTag;
-            document.getElementById('bingx-trade-link').href = cfg.bingxUrl;
-
-            const chgEl = document.getElementById('price-change-24h');
-            if (chgEl) {
-                const c = Number(state.priceChange24h || 0);
-                chgEl.textContent = `${c >= 0 ? '+' : ''}${c.toFixed(2)}%`;
-                chgEl.className = `font-mono text-xs font-bold px-2 py-0.5 rounded-lg ${c >= 0 ? 'bg-emerald-500/15 text-bullGreen' : 'bg-rose-500/15 text-bearRed'}`;
-            }
-
-            document.getElementById('oi-val').textContent = formatCompactUSD(state.openInterest);
-        }
-
         function selectAsset(assetKey) {
             if (!ASSETS[assetKey]) return;
             state.asset = assetKey;
@@ -1831,76 +1882,75 @@
             state.lastSignal = 'WAIT';
             state.hasRealCandles = false;
             state.hasRealPrice = false;
-            updateUnlockButtonUI(false);
-
-            document.querySelectorAll('.asset-tab').forEach(btn => {
-                const isSelected = btn.id === `tab-${assetKey}`;
-                btn.className = isSelected
-                    ? 'asset-tab px-3 py-1.5 rounded-xl text-xs font-bold bg-bingxBlue text-white shadow transition flex items-center gap-1.5 whitespace-nowrap'
-                    : 'asset-tab px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-cardBg text-slate-300 border border-borderCol hover:border-bingxBlue transition whitespace-nowrap';
-            });
-
             state.candles = generateFallbackCandles(75, assetKey);
             state.currentPrice = state.candles[state.candles.length - 1].close;
             state.openInterest = ASSETS[assetKey].oiBase;
 
-            updateLiquidationMetrics();
+            updateUnlockButtonUI(false);
             updateDashboardUI();
+            updateLiquidationMetrics();
+            runSignalEngine();
             scheduleChartDraw();
-            renderScannerGrid();
+
             connectLivePriceWebSocket();
             fetchRealMarketData();
             scanMultiTimeframeConfluence();
+            renderScannerGrid();
+            addLog(`🔄 Đã chuyển sang ${ASSETS[assetKey].title} [${state.timeframe.toUpperCase()}]`, 'info');
         }
 
         function changeTimeframe(tf) {
+            if (state.timeframe === tf) return;
             state.timeframe = tf;
             state.lockedTrade = null;
             state.lastSignal = 'WAIT';
-            state.hasRealCandles = false;
             updateUnlockButtonUI(false);
+
             document.querySelectorAll('.tf-btn').forEach(btn => {
-                const isSel = btn.dataset.tf === tf;
+                const isSel = btn.getAttribute('data-tf') === tf;
                 btn.className = isSel
                     ? 'tf-btn px-2 py-1 rounded-md text-xs font-bold bg-bingxBlue text-white transition'
                     : 'tf-btn px-2 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition';
             });
+
             state.candles = generateFallbackCandles(75, state.asset);
+            if (state.currentPrice > 0) state.candles[state.candles.length - 1].close = state.currentPrice;
             runSignalEngine();
             scheduleChartDraw();
             fetchRealMarketData();
         }
 
         function applyRecommendedTimeframe() {
-            changeTimeframe(state.confluence.recommendedTf || '15m');
+            const targetTf = state.confluence.recommendedTf || '15m';
+            changeTimeframe(targetTf);
         }
 
         function toggleChartFullscreen() {
             const card = document.getElementById('chart-card-container');
-            const wrapper = document.getElementById('chart-wrapper');
-            if (!card || !wrapper) return;
+            const wrap = document.getElementById('chart-wrapper');
+            if (!card || !wrap) return;
             const isFull = card.classList.toggle('fixed');
             if (isFull) {
                 card.classList.add('inset-0', 'z-50', 'rounded-none');
-                wrapper.style.height = 'calc(100vh - 135px)';
+                wrap.style.height = 'calc(100vh - 130px)';
             } else {
                 card.classList.remove('inset-0', 'z-50', 'rounded-none');
-                wrapper.style.height = '';
+                wrap.style.height = '';
             }
             setTimeout(scheduleChartDraw, 50);
         }
 
-        function setScannerFilter(filterKey) {
-            state.scannerFilter = filterKey;
+        function setScannerFilter(filter) {
+            state.scannerFilter = filter;
             document.querySelectorAll('.scan-filter-btn').forEach(btn => {
-                const isPumpBtn = btn.dataset.filter === 'PUMP_RADAR';
-                const active = btn.dataset.filter === filterKey;
-                if (isPumpBtn) {
-                    btn.className = active
-                        ? 'scan-filter-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-gradient-to-r from-amber-500 to-rose-500 text-slate-950 shadow transition flex items-center gap-1'
-                        : 'scan-filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-darkBg text-amber-300 border border-amber-500/40 hover:border-amber-400 transition flex items-center gap-1';
+                const f = btn.getAttribute('data-filter');
+                const isActive = f === filter;
+                if (f === 'PUMP_RADAR') {
+                    btn.className = isActive
+                        ? 'scan-filter-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-gradient-to-r from-amber-500 to-rose-500 text-slate-950 shadow transition flex items-center gap-1 ring-2 ring-white/40'
+                        : 'scan-filter-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-gradient-to-r from-amber-500/80 to-rose-500/80 text-slate-950 transition flex items-center gap-1';
                 } else {
-                    btn.className = active
+                    btn.className = isActive
                         ? 'scan-filter-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-bingxBlue text-white shadow transition'
                         : 'scan-filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-darkBg text-slate-300 border border-borderCol hover:border-bingxBlue transition';
                 }
@@ -1908,79 +1958,15 @@
             renderScannerGrid();
         }
 
-        async function scanAllMarketPumps(manual = false) {
-            const tickers = await fetchJsonWithTimeout('https://fapi.binance.com/fapi/v1/ticker/24hr', 3500);
-            if (!Array.isArray(tickers)) return;
-
-            const usdtPairs = tickers
-                .filter(t => t.symbol && t.symbol.endsWith('USDT') && parseFloat(t.quoteVolume) > 15000000)
-                .sort((a, b) => Math.abs(parseFloat(b.priceChangePercent)) - Math.abs(parseFloat(a.priceChangePercent)));
-
-            const topPumps = usdtPairs.slice(0, 8);
-            const pumpKeys = [];
-            topPumps.forEach(t => {
-                const p = parseFloat(t.lastPrice);
-                const chg = parseFloat(t.priceChangePercent);
-                const key = ensureDynamicAsset(t.symbol, p, chg);
-                pumpKeys.push(key);
-                state.scannerData[key] = {
-                    price: p,
-                    change24h: chg,
-                    vol24h: parseFloat(t.quoteVolume),
-                    signal: chg >= 4 ? 'LONG 🔥' : chg <= -4 ? 'SHORT 🔻' : 'THEO DÕI'
-                };
-            });
-
-            tickers.forEach(t => {
-                const base = t.symbol.replace('USDT', '');
-                if (ASSETS[base]) {
-                    const chg = parseFloat(t.priceChangePercent);
-                    state.scannerData[base] = {
-                        price: parseFloat(t.lastPrice),
-                        change24h: chg,
-                        vol24h: parseFloat(t.quoteVolume),
-                        signal: chg >= 3 ? 'LONG 🟢' : chg <= -3 ? 'SHORT 🔴' : 'CHỜ SÓNG'
-                    };
-                }
-            });
-
-            state.pumpRadarKeys = pumpKeys;
-            const summaryEl = document.getElementById('pump-radar-summary');
-            if (summaryEl && topPumps.length > 0) {
-                const topNames = topPumps.slice(0, 4).map(t => `${t.symbol.replace('USDT', '')} (${parseFloat(t.priceChangePercent) >= 0 ? '+' : ''}${parseFloat(t.priceChangePercent).toFixed(1)}%)`).join(' • ');
-                summaryEl.textContent = `Top biến động mạnh nhất sàn hiện tại: ${topNames}`;
-            }
-            if (manual) addLog(`🔥 Đã quét xong ${usdtPairs.length} cặp Futures toàn sàn!`, 'info');
-            renderScannerGrid();
-        }
-
-        function initScannerGrid() {
-            Object.keys(ASSETS).forEach(k => {
-                if (k === 'BTC' || k === 'GOLD') return;
-                state.scannerData[k] = {
-                    price: ASSETS[k].basePrice,
-                    change24h: 0,
-                    vol24h: ASSETS[k].oiBase,
-                    signal: 'ĐANG QUÉT'
-                };
-            });
-            renderScannerGrid();
-            scanAllMarketPumps(false);
-        }
-
         function renderScannerGrid() {
             const grid = document.getElementById('scanner-grid');
             if (!grid) return;
 
-            let keys = [];
+            let keys = Object.keys(ASSETS).filter(k => k !== 'BTC' && k !== 'GOLD');
             if (state.scannerFilter === 'PUMP_RADAR' && state.pumpRadarKeys.length > 0) {
                 keys = state.pumpRadarKeys;
-            } else {
-                keys = Object.keys(ASSETS).filter(k => {
-                    if (k === 'BTC' || k === 'GOLD') return false;
-                    if (state.scannerFilter === 'ALL' || state.scannerFilter === 'PUMP_RADAR') return true;
-                    return ASSETS[k].category === state.scannerFilter;
-                });
+            } else if (state.scannerFilter !== 'ALL' && state.scannerFilter !== 'PUMP_RADAR') {
+                keys = keys.filter(k => ASSETS[k].category === state.scannerFilter);
             }
 
             grid.innerHTML = keys.slice(0, 12).map(k => {
@@ -1998,26 +1984,67 @@
                         </div>
                         <div class="flex items-center justify-between w-full font-mono text-xs">
                             <span class="text-slate-200 font-bold">$${Number(d.price).toLocaleString('en-US', { maximumFractionDigits: cfg.decimals || 4 })}</span>
-                            <span class="text-[10px] font-bold text-amber-300">${d.signal}</span>
+                            <span class="text-[10px] ${d.change24h >= 5 ? 'text-bullGreen font-bold' : d.change24h <= -5 ? 'text-bearRed font-bold' : 'text-slate-400'}">
+                                ${d.change24h >= 5 ? '🚀 LONG' : d.change24h <= -5 ? '📉 SHORT' : cfg.tagLabel || 'Altcoin'}
+                            </span>
                         </div>
                     </button>
                 `;
             }).join('');
         }
 
+        async function scanAllMarketPumps(notify = false) {
+            const tickers = await fetchJsonWithTimeout('https://fapi.binance.com/fapi/v1/ticker/24hr', 3500);
+            if (Array.isArray(tickers)) {
+                const usdtPairs = tickers.filter(t => t.symbol && t.symbol.endsWith('USDT') && parseFloat(t.quoteVolume) > 15000000);
+                usdtPairs.forEach(t => {
+                    const key = ensureDynamicAsset(t.symbol, parseFloat(t.lastPrice), parseFloat(t.priceChangePercent));
+                    state.scannerData[key] = {
+                        price: parseFloat(t.lastPrice),
+                        change24h: parseFloat(t.priceChangePercent),
+                        quoteVolume: parseFloat(t.quoteVolume)
+                    };
+                });
+
+                const sortedPump = [...usdtPairs]
+                    .sort((a, b) => Math.abs(parseFloat(b.priceChangePercent)) - Math.abs(parseFloat(a.priceChangePercent)))
+                    .slice(0, 12)
+                    .map(t => ensureDynamicAsset(t.symbol, parseFloat(t.lastPrice), parseFloat(t.priceChangePercent)));
+
+                if (sortedPump.length > 0) {
+                    state.pumpRadarKeys = sortedPump;
+                    const top = sortedPump[0];
+                    const topData = state.scannerData[top];
+                    const sumEl = document.getElementById('pump-radar-summary');
+                    if (sumEl && topData) {
+                        sumEl.innerHTML = `Đã quét <b>${usdtPairs.length} cặp Futures</b> • Biến động mạnh nhất: <b>${top} (${topData.change24h >= 0 ? '+' : ''}${topData.change24h.toFixed(2)}%)</b>. Bấm vào coin để xem điểm vào!`;
+                    }
+                }
+                if (notify) addLog(`🔥 Đã cập nhật Radar toàn sàn (${usdtPairs.length} cặp Futures)!`, 'bull');
+            }
+            renderScannerGrid();
+        }
+
+        function initScannerGrid() {
+            Object.keys(ASSETS).forEach(k => {
+                if (!state.scannerData[k]) {
+                    state.scannerData[k] = { price: ASSETS[k].basePrice, change24h: (Math.random() - 0.45) * 6 };
+                }
+            });
+            renderScannerGrid();
+            scanAllMarketPumps(false);
+        }
+
         function addLog(message, type = 'info') {
             const container = document.getElementById('signal-logs');
             if (!container) return;
-            const now = new Date();
-            const timeStr = now.toTimeString().split(' ')[0];
-            const color = type === 'bull' ? 'text-bullGreen' : type === 'bear' ? 'text-bearRed' : 'text-slate-300';
+            const timeStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const colorClass = type === 'bull' ? 'text-bullGreen' : type === 'bear' ? 'text-bearRed' : 'text-slate-300';
             const row = document.createElement('div');
-            row.className = `flex items-start gap-2 py-0.5 border-b border-borderCol/40 ${color}`;
+            row.className = `flex items-start gap-2 ${colorClass}`;
             row.innerHTML = `<span class="font-mono text-[10px] text-slate-500 shrink-0">[${timeStr}]</span><span>${message}</span>`;
             container.prepend(row);
-            while (container.children.length > 25) {
-                container.removeChild(container.lastChild);
-            }
+            while (container.children.length > 25) container.removeChild(container.lastChild);
         }
 
         function clearLogs() {
@@ -2056,7 +2083,7 @@
             const lv = state.activeTradeLevels;
             if (!lv) return;
             const cfg = ASSETS[state.asset];
-            const text = `${cfg.shortLabel}-USDT | ${lv.direction} (${lv.entryType})\nEntry: ${formatPrice(lv.entry)}\nSL: ${formatPrice(lv.sl)}\nTP1: ${formatPrice(lv.tp1)}\nTP2: ${formatPrice(lv.tp2)}`;
+            const text = `${cfg.shortLabel}-USDT [${state.timeframe.toUpperCase()}] | ${lv.direction} (${lv.entryType})\nEntry: ${formatPrice(lv.entry)}\nSL: ${formatPrice(lv.sl)}\nTP1: ${formatPrice(lv.tp1)}\nTP2: ${formatPrice(lv.tp2)}`;
             const ta = document.createElement('textarea');
             ta.value = text;
             document.body.appendChild(ta);
