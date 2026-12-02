@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>BingX & Coinglass Pro • Tín Hiệu BTC, Vàng CDX, Altcoin & Memecoin</title>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>BingX & Coinglass Pro v3.0 • Tín Hiệu BTC, Vàng CDX, Altcoin & Memecoin</title>
 
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -71,6 +74,7 @@
                 <div>
                     <div class="flex items-center gap-1.5 flex-wrap">
                         <h1 class="font-extrabold text-sm sm:text-base tracking-tight text-white">BingX & Coinglass AI</h1>
+                        <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-extrabold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">v3.0</span>
                         <span id="live-status-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-bullGreen border border-emerald-500/30">
                             <span class="w-1.5 h-1.5 rounded-full bg-bullGreen animate-ping"></span>
                             LIVE
@@ -238,8 +242,8 @@
                     <div class="flex items-center gap-1.5">
                         <div class="flex flex-wrap bg-darkBg p-0.5 rounded-lg border border-borderCol">
                             <button onclick="changeTimeframe('5m')" class="tf-btn px-2 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition" data-tf="5m">5m</button>
-                            <button onclick="changeTimeframe('15m')" class="tf-btn px-2 py-1 rounded-md text-xs font-bold bg-bingxBlue text-white transition" data-tf="15m">15m</button>
-                            <button onclick="changeTimeframe('1h')" class="tf-btn px-2 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition" data-tf="1h">1H</button>
+                            <button onclick="changeTimeframe('15m')" class="tf-btn px-2 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition" data-tf="15m">15m</button>
+                            <button onclick="changeTimeframe('1h')" class="tf-btn px-2 py-1 rounded-md text-xs font-bold bg-bingxBlue text-white transition" data-tf="1h">1H</button>
                             <button onclick="changeTimeframe('4h')" class="tf-btn px-2 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition" data-tf="4h">4H</button>
                             <button onclick="changeTimeframe('1d')" class="tf-btn px-2 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-amber-400 transition" data-tf="1d">1D</button>
                             <button onclick="changeTimeframe('1w')" class="tf-btn px-2 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-amber-400 transition" data-tf="1w">1W</button>
@@ -557,7 +561,7 @@
 
         const state = {
             asset: 'BTC',
-            timeframe: '15m',
+            timeframe: '1h',
             candles: [],
             hasRealCandles: false,
             hasRealPrice: false,
@@ -643,7 +647,7 @@
 
         function generateFallbackCandles(count = 75, assetKey = 'BTC') {
             const cfg = ASSETS[assetKey] || ASSETS.BTC;
-            const stepSec = { '5m': 300, '15m': 900, '1h': 3600, '4h': 14400, '1d': 86400, '1w': 604800, '1M': 2592000 }[state.timeframe] || 900;
+            const stepSec = { '5m': 300, '15m': 900, '1h': 3600, '4h': 14400, '1d': 86400, '1w': 604800, '1M': 2592000 }[state.timeframe] || 3600;
             const nowSec = Math.floor(Date.now() / 1000);
             const candles = [];
             let price = cfg.basePrice;
@@ -971,7 +975,7 @@
         async function fetchRealMarketData() {
             const cfg = ASSETS[state.asset];
             const tfMap = { '5m': '5m', '15m': '15m', '1h': '1h', '4h': '4h', '1d': '1d', '1w': '1w', '1M': '1M' };
-            const interval = tfMap[state.timeframe] || '15m';
+            const interval = tfMap[state.timeframe] || '1h';
 
             const [bnTicker, bnKlines, bxTicker, bnSpotTicker, bnPremium] = await Promise.all([
                 fetchJsonWithTimeout(`https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=${cfg.binanceFuturesSymbol}`, 2800),
@@ -1053,7 +1057,6 @@
             const c1h = parseK(k1h);
             const c15m = parseK(k15m);
 
-            // Prevent fake 3/3 confluence when an API request fails
             const d4h = c4h ? evaluateCandlesDirection(c4h) : 'WAIT';
             const d1h = c1h ? evaluateCandlesDirection(c1h) : 'WAIT';
             const d15m = c15m ? evaluateCandlesDirection(c15m) : 'WAIT';
@@ -1249,7 +1252,6 @@
             const lt = state.lockedTrade;
             const p = state.currentPrice;
 
-            // Auto-unlock if market structure sharply reverses above/below EMA20 & VWAP
             if (state.candles && state.candles.length >= 20) {
                 const closes = state.candles.map(c => c.close);
                 const e20 = calcEMA(closes, 20).pop();
@@ -1381,7 +1383,6 @@
             const emaSpreadAtr = atr > 0 ? Math.abs(ema20 - ema50) / atr : 0;
             const isChoppyMarket = emaSpreadAtr < 0.16 && Math.abs(price - vwap) < atr * 0.22;
 
-            // STRICT ANTI-CHASE / ANTI-BOTTOM SHORT & ANTI-TOP LONG PROTECTION
             const distToEma20Atr = atr > 0 ? Math.abs(price - ema20) / atr : 0;
             const maxMarketStretchAtr = isActiveMode ? 1.35 : 1.05;
             const isStretchedAwayFromEma = distToEma20Atr > maxMarketStretchAtr;
@@ -1403,7 +1404,6 @@
             const isSharpDownwardDrop = isLiveRed || shortTermMomentumPct <= -0.35 || state.fundingRate >= 0.0005;
             const blockLongTrap = !isConfirmedAboveLevels || hasStrongUpperReject || isSharpDownwardDrop || isOverboughtTop || isStretchedAwayFromEma;
 
-            // Higher-Timeframe Trend Guard (1H & 4H)
             const d1h = state.confluence.structure.dir;
             const d4h = state.confluence.macro.dir;
             const htfBearish = d1h === 'SHORT' && (d4h === 'SHORT' || d4h === 'WAIT');
@@ -1493,7 +1493,6 @@
                 reasons.push({ text: `🐋 Cá voi mở ${state.whale.shortPct}% vị thế SHORT (~$${Math.round(state.whale.netFlowUsd / 1e6)}M) đè giá`, type: 'bear' });
             }
 
-            // Reversal warning near Liquidation clusters (never chase into a sweep!)
             if (liq.isSweepingShort || liq.distShortPct <= 0.55) {
                 score -= 12;
                 reasons.push({ text: `⚡ Giá đang sát/quét đỉnh LIQ SHORT (${formatPrice(liq.shortClusterPrice)}) — Dễ giật râu đảo chiều xuống!`, type: 'bear' });
@@ -1550,7 +1549,6 @@
                 signal = 'SHORT';
             }
 
-            // Unified non-contradicting Limit plan aligned with timeframe structure & HTF guard
             const d15 = state.confluence.trigger.dir;
             const isBoth15m1hBull = d15 === 'LONG' && d1h === 'LONG';
             const isBoth15m1hBear = d15 === 'SHORT' && d1h === 'SHORT';
@@ -1614,7 +1612,6 @@
             }
             if (levVal) levVal.textContent = isMajorOrGold ? '15x - 25x' : '5x - 10x';
 
-            // Update Banner, WinRate, Grade & Reasons List
             const banner = document.getElementById('signal-banner');
             const actionText = document.getElementById('signal-action-text');
             const subText = document.getElementById('signal-subtext');
@@ -1654,7 +1651,6 @@
                     gradeBadge.className = `text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full ${isLong ? 'bg-emerald-500/20 text-bullGreen' : 'bg-rose-500/20 text-bearRed'}`;
                 }
 
-                // Lock signal 1-way
                 state.lockedTrade = {
                     asset: state.asset,
                     timeframe: state.timeframe,
@@ -1810,7 +1806,6 @@
             const priceToY = (p) => padTop + ((topP - p) / (topP - botP)) * chartH;
             const idxToX = (i) => padLeft + (i + 0.5) * (chartW / visible.length);
 
-            // Grid lines & right price axis
             ctx.strokeStyle = 'rgba(30, 38, 56, 0.7)';
             ctx.lineWidth = 1;
             ctx.font = '10px JetBrains Mono, monospace';
@@ -1825,7 +1820,6 @@
                 ctx.fillText(formatPrice(pVal).replace('$', ''), width - padRight + 5, y + 3);
             }
 
-            // Liquidation Zones (LIQ SHORT & LIQ LONG)
             if (liq.shortClusterPrice > 0) {
                 const yLiqS = priceToY(liq.shortClusterPrice);
                 ctx.fillStyle = 'rgba(246, 70, 93, 0.10)';
@@ -1841,7 +1835,6 @@
                 ctx.fillText(`LIQ LONG`, padLeft + 6, Math.min(padTop + chartH - 3, yLiqL + 9));
             }
 
-            // Volume bars at bottom
             const maxVol = Math.max(...visible.map(c => c.volume || 1), 1);
             const volHeight = 28;
             visible.forEach((c, i) => {
@@ -1852,7 +1845,6 @@
                 ctx.fillRect(x - bw / 2, height - 10 - vh, bw, vh);
             });
 
-            // Candlesticks
             const candleW = Math.max(3, (chartW / visible.length) * 0.64);
             visible.forEach((c, i) => {
                 const x = idxToX(i);
@@ -1874,7 +1866,6 @@
                 ctx.fillRect(x - candleW / 2, bodyTop, candleW, bodyH);
             });
 
-            // Helper to draw indicator lines
             const drawSeries = (arr, color, dashed = false) => {
                 ctx.save();
                 ctx.strokeStyle = color;
@@ -1895,7 +1886,6 @@
             drawSeries(ema50, '#A855F7', false);
             drawSeries(vwap, '#38BDF8', true);
 
-            // Entry / SL / TP1 horizontal levels
             if (lv && lv.entry > 0) {
                 const drawHLevel = (priceVal, color, label, dashed = false) => {
                     const y = priceToY(priceVal);
@@ -1917,7 +1907,6 @@
                 drawHLevel(lv.tp1, '#00C087', 'TP1', true);
             }
 
-            // Live Price dashed line & right badge
             const curP = state.currentPrice || visible[visible.length - 1].close;
             const yLive = Math.min(padTop + chartH, Math.max(padTop, priceToY(curP)));
             ctx.save();
@@ -2170,13 +2159,11 @@
         async function hardClearAppCache() {
             const btn = document.getElementById('clear-cache-btn');
             if (btn) btn.classList.add('animate-pulse');
-            addLog('🧹 Đang xóa toàn bộ Cache trình duyệt, Storage & làm mới toàn app...', 'info');
+            addLog('🧹 Đang xóa toàn bộ Cache v3.0 & khởi động lại trang sạch...', 'info');
             try {
-                // 1. Clear all Web Storages
                 try { localStorage.clear(); } catch (e) {}
                 try { sessionStorage.clear(); } catch (e) {}
 
-                // 2. Clear IndexedDB databases if supported
                 if (window.indexedDB && indexedDB.databases) {
                     try {
                         const dbs = await indexedDB.databases();
@@ -2187,19 +2174,16 @@
                     } catch (e) {}
                 }
 
-                // 3. Clear all Cache API entries
                 if ('caches' in window) {
                     const keys = await caches.keys();
                     await Promise.all(keys.map(k => caches.delete(k)));
                 }
 
-                // 4. Unregister all Service Workers
                 if ('serviceWorker' in navigator) {
                     const regs = await navigator.serviceWorker.getRegistrations();
                     await Promise.all(regs.map(r => r.unregister()));
                 }
 
-                // 5. Close active WebSocket & reset all in-memory state across all assets/timeframes
                 if (state.liveWs) {
                     try { state.liveWs.close(); } catch (e) {}
                     state.liveWs = null;
@@ -2211,16 +2195,7 @@
                 state.hasRealPrice = false;
                 state.scannerData = {};
                 state.pumpRadarKeys = [];
-                state.confluence = {
-                    macro: { dir: 'WAIT', loaded: false },
-                    structure: { dir: 'WAIT', loaded: false },
-                    trigger: { dir: 'WAIT', loaded: false },
-                    alignedCount: 0,
-                    recommendedTf: '1h'
-                };
-                updateUnlockButtonUI(false);
 
-                // 6. Force hard reload bypassing HTTP cache so all timeframes & assets start completely fresh
                 const cleanUrl = window.location.origin + window.location.pathname + '?_nocache=' + Date.now();
                 window.location.replace(cleanUrl);
             } catch (e) {
@@ -2258,7 +2233,6 @@
             }, 15000);
         }
 
-        // Execute immediately without waiting for slow external resources
         bootstrapAppNow();
         window.addEventListener('resize', scheduleChartDraw);
     </script>
