@@ -81,9 +81,6 @@ input:focus{border-color:#38bdf8}
     </div>
   </section>
 
-  <!-- KHỐI TÍN HIỆU VÀO LỆNH PRO -->
-  <section id="sigBox" class="card p-3.5 text-sm text-slate-400">Đang phân tích cấu trúc thị trường...</section>
-
   <!-- BIỂU ĐỒ KỸ THUẬT TRỰC QUAN -->
   <section class="card p-2.5">
     <div class="flex justify-between items-center px-1 mb-1.5 text-[10px] text-slate-400 flex-wrap gap-1">
@@ -98,6 +95,9 @@ input:focus{border-color:#38bdf8}
     <canvas id="cv" class="w-full block rounded-lg bg-[#070b14]" style="height:330px"></canvas>
   </section>
 
+  <!-- KHỐI TÍN HIỆU VÀO LỆNH PRO -->
+  <section id="sigBox" class="card p-3.5 text-sm text-slate-400">Đang phân tích cấu trúc thị trường...</section>
+
   <!-- PHÂN TÍCH ĐA KHUNG & PHÁI SINH -->
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
     <section id="mtfBox" class="card p-3.5"></section>
@@ -108,7 +108,7 @@ input:focus{border-color:#38bdf8}
   <section id="derivBox" class="card p-3.5 text-xs"></section>
 
   <p class="text-[10px] text-slate-500 px-1 leading-relaxed">
-    * Hệ thống tích hợp phân tích đa khung 1M • 1D • 4H • 1H • 15m kết hợp nến thời gian thực, SMC (HH/HL, CHoCH, Order Block, FVG, Quét thanh khoản), Chỉ báo (EMA, RSI Divergence, ADX, BB Squeeze, VWAP) và Dòng tiền phái sinh. Chỉ mang tính chất tham khảo kỹ thuật, hãy luôn tuân thủ kỷ luật cắt lỗ.
+    * Hệ thống tích hợp phân tích đa khung 1M • 1W • 1D • 4H • 1H • 15m kết hợp nến thời gian thực, SMC (HH/HL, CHoCH, Order Block, FVG, Quét thanh khoản), Chỉ báo (EMA, RSI Divergence, ADX, BB Squeeze, VWAP) và Dòng tiền phái sinh. Chỉ mang tính chất tham khảo kỹ thuật, hãy luôn tuân thủ kỷ luật cắt lỗ.
   </p>
 </main>
 
@@ -121,7 +121,7 @@ const COINS = [
   { id: 'SUI', sym: 'SUIUSDT', dec: 4 }, { id: 'AVAX', sym: 'AVAXUSDT', dec: 3 },
   { id: 'LINK', sym: 'LINKUSDT', dec: 3 }, { id: 'PEPE', sym: '1000PEPEUSDT', dec: 6 }
 ];
-const TFS = ['15m', '1h', '4h', '1d', '1M'];
+const TFS = ['15m', '1h', '4h', '1d', '1w', '1M'];
 const BX = 'https://open-api.bingx.com/openApi/swap/';
 const CG = 'https://open-api-v4.coinglass.com/api/futures/';
 
@@ -285,8 +285,8 @@ async function derivs(c) {
 
 async function load(c) {
   const g = iv => kl(c, iv).catch(() => null);
-  const [k15, k1h, k4h, k1d, k1M, tk, dv] = await Promise.all([
-    g('15m'), g('1h'), g('4h'), g('1d'), g('1M'),
+  const [k15, k1h, k4h, k1d, k1w, k1M, tk, dv] = await Promise.all([
+    g('15m'), g('1h'), g('4h'), g('1d'), g('1w'), g('1M'),
     tick(c).catch(() => null), derivs(c).catch(() => null)
   ]);
   const o = S.data[c.id] = S.data[c.id] || { k: {} };
@@ -294,6 +294,7 @@ async function load(c) {
   if (k1h) o.k['1h'] = k1h;
   if (k4h) o.k['4h'] = k4h;
   if (k1d) o.k['1d'] = k1d;
+  if (k1w) o.k['1w'] = k1w;
   if (k1M) o.k['1M'] = k1M;
   if (tk) o.tk = tk;
   if (dv) o.dv = dv;
@@ -440,15 +441,15 @@ function calc(c, tf) {
     tr[t] = l > a && a >= b ? 1 : l < a && a <= b ? -1 : (l > a ? 0.5 : l < a ? -0.5 : 0);
     rs[t] = rsiS(cl, Math.min(14, cl.length - 1)).at(-1);
   }
-
-  // Trọng số đa khung thích ứng theo khung giao dịch đang chọn
+  // Trọng số đa khung thích ứng theo khung giao dịch đang chọn (6 khung: 1M, 1w, 1d, 4h, 1h, 15m)
   const mtfWeights = {
-    '15m': { '1M': 6, '1d': 12, '4h': 18, '1h': 14, '15m': 8 },
-    '1h':  { '1M': 8, '1d': 16, '4h': 18, '1h': 12, '15m': 4 },
-    '4h':  { '1M': 12, '1d': 20, '4h': 16, '1h': 8, '15m': 2 },
-    '1d':  { '1M': 20, '1d': 22, '4h': 12, '1h': 4, '15m': 0 },
-    '1M':  { '1M': 28, '1d': 18, '4h': 8, '1h': 4, '15m': 0 }
-  }[tf] || { '1M': 10, '1d': 15, '4h': 15, '1h': 10, '15m': 8 };
+    '15m': { '1M': 4, '1w': 6, '1d': 10, '4h': 16, '1h': 14, '15m': 8 },
+    '1h':  { '1M': 6, '1w': 8, '1d': 14, '4h': 16, '1h': 12, '15m': 4 },
+    '4h':  { '1M': 8, '1w': 12, '1d': 16, '4h': 14, '1h': 8, '15m': 2 },
+    '1d':  { '1M': 12, '1w': 16, '1d': 18, '4h': 10, '1h': 4, '15m': 0 },
+    '1w':  { '1M': 18, '1w': 22, '1d': 14, '4h': 6, '1h': 0, '15m': 0 },
+    '1M':  { '1M': 24, '1w': 20, '1d': 12, '4h': 4, '1h': 0, '15m': 0 }
+  }[tf] || { '1M': 8, '1w': 10, '1d': 12, '4h': 14, '1h': 10, '15m': 6 };
 
   let s = 0;
   for (const t of TFS) s += (tr[t] || 0) * (mtfWeights[t] || 0);
@@ -728,7 +729,7 @@ function box(t, v, cls, sub) {
 function renderSig(g) {
   const el = $('sigBox');
   if (!g) {
-    el.innerHTML = '<div class="py-4 text-center text-xs text-slate-400">Đang đồng bộ dữ liệu đa khung 1M • 1D • 4H • 1H • 15m từ BingX... (Nếu mạng chặn API, hãy mở trên trình duyệt ngoài hoặc GitHub Pages)</div>';
+    el.innerHTML = '<div class="py-4 text-center text-xs text-slate-400">Đang đồng bộ dữ liệu đa khung 1M • 1W • 1D • 4H • 1H • 15m từ BingX... (Nếu mạng chặn API, hãy mở trên trình duyệt ngoài hoặc GitHub Pages)</div>';
     return;
   }
   const c = g.c, d = c.dec, [t, cl] = lab(g.score), f = v => fp(v, d);
@@ -809,25 +810,25 @@ function renderSig(g) {
 function renderMtf(g) {
   const el = $('mtfBox'); if (!g) { el.innerHTML = ''; return; }
   const T = v => v >= 0.8 ? ['TĂNG MẠNH', 'text-emerald-400'] : v > 0 ? ['NGHIÊNG TĂNG', 'text-emerald-300'] : v <= -0.8 ? ['GIẢM MẠNH', 'text-rose-400'] : v < 0 ? ['NGHIÊNG GIẢM', 'text-rose-300'] : ['ĐI NGANG', 'text-amber-400'];
-  const macroBull = g.tr['1M'] > 0 && g.tr['1d'] > 0;
-  const macroBear = g.tr['1M'] < 0 && g.tr['1d'] < 0;
+  const macroBull = g.tr['1M'] > 0 && g.tr['1w'] > 0 && g.tr['1d'] > 0;
+  const macroBear = g.tr['1M'] < 0 && g.tr['1w'] < 0 && g.tr['1d'] < 0;
   const intraBull = g.tr['4h'] > 0 && g.tr['1h'] > 0;
   const intraBear = g.tr['4h'] < 0 && g.tr['1h'] < 0;
 
   let cons = 'PHÂN HÓA ĐA KHUNG';
   if (macroBull && intraBull) cons = 'ĐỒNG THUẬN TĂNG TOÀN DIỆN (1M→1H)';
   else if (macroBear && intraBear) cons = 'ĐỒNG THUẬN GIẢM TOÀN DIỆN (1M→1H)';
-  else if (macroBull) cons = 'XU HƯỚNG LỚN TĂNG (1M+1D)';
-  else if (macroBear) cons = 'XU HƯỚNG LỚN GIẢM (1M+1D)';
+  else if (macroBull) cons = 'XU HƯỚNG LỚN TĂNG (1M+1W+1D)';
+  else if (macroBear) cons = 'XU HƯỚNG LỚN GIẢM (1M+1W+1D)';
   else if (intraBull) cons = 'SÓNG NGẮN TĂNG (4H+1H)';
   else if (intraBear) cons = 'SÓNG NGẮN GIẢM (4H+1H)';
 
   el.innerHTML = `<div class="flex justify-between items-center mb-2.5 flex-wrap gap-1">
-    <span class="text-[11px] font-bold text-slate-400 uppercase">Đa Khung Thời Gian (1M • 1D • 4H • 1H • 15m)</span>
+    <span class="text-[11px] font-bold text-slate-400 uppercase">Đa Khung Thời Gian (1M • 1W • 1D • 4H • 1H • 15m)</span>
     <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-sky-300">${cons}</span>
   </div>
-  <div class="grid grid-cols-5 gap-1.5 text-center">
-    ${['1M', '1d', '4h', '1h', '15m'].map(t => {
+  <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-center">
+    ${['1M', '1w', '1d', '4h', '1h', '15m'].map(t => {
       const x = T(g.tr[t] || 0);
       const isAct = t === g.tf;
       return `<div class="box !p-1.5 ${isAct ? 'border-sky-500/60 bg-sky-500/5' : ''}">
@@ -1004,7 +1005,7 @@ async function scanAll() {
 
 async function refreshAll() { await load(S.coin).catch(() => {}); render(); scanAll(); }
 
-// Cập nhật giá & nến Real-time mỗi 3 giây cho tất cả khung thời gian (15m, 1h, 4h, 1d, 1M)
+// Cập nhật giá & nến Real-time mỗi 3 giây cho tất cả khung thời gian (15m, 1h, 4h, 1d, 1w, 1M)
 setInterval(async () => {
   const c = S.coin, D = S.data[c.id]; if (!D) return;
   const t = await tick(c).catch(() => null); if (!t) return; D.tk = t;
