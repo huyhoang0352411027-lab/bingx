@@ -346,6 +346,7 @@
             dataSource: 'Đang kết nối...',
             setupLines: null,
             deriv: null,
+            oiHist: {},
             sig: null,
             wsSym: null
         };
@@ -422,12 +423,31 @@
             return { bidWall: b.best, askWall: a.best, imb: tot > 0 ? (b.usd - a.usd) / tot : 0 };
         }
         async function fetchDerivs(c) {
-            const out = { src: [], oiChg: null, ls: null, liqL: null, liqS: null, bidWall: null, askWall: null, imb: null, cgOk: false };
+            const out = { src: [], oiChg: null, ls: null, liqL: null, liqS: null, bidWall: null, askWall: null, imb: null, flow: null, cgOk: false };
             try {
                 const dep = await bxGet(`v2/quote/depth?symbol=${bxSym(c)}&limit=100`);
                 if (dep && dep.bids && dep.bids.length) {
                     Object.assign(out, findWalls(dep, +dep.bids[0][0]));
                     out.src.push('BingX depth');
+                }
+            } catch (e) {}
+            try { // dòng tiền taker từ 500 giao dịch gần nhất (isBuyerMaker=true nghĩa là bên bán chủ động)
+                const tr = await bxGet(`v2/quote/trades?symbol=${bxSym(c)}&limit=500`);
+                if (Array.isArray(tr) && tr.length > 20) {
+                    let b = 0, sl = 0;
+                    tr.forEach(x => { const v = +x.quoteQty || (+x.price * +x.qty) || 0; if (x.isBuyerMaker === true || x.isBuyerMaker === 'true') sl += v; else b += v; });
+                    if (b + sl > 0) { out.flow = (b - sl) / (b + sl); out.src.push('BingX trades'); }
+                }
+            } catch (e) {}
+            try { // OI công khai của BingX chỉ có giá trị hiện tại, nên app tự lưu mẫu để tính % thay đổi
+                const o = one(await bxGet(`v2/quote/openInterest?symbol=${bxSym(c)}`));
+                const v = o ? +o.openInterest : 0;
+                if (v > 0) {
+                    const h = (state.oiHist[c.id] = state.oiHist[c.id] || []);
+                    h.push({ t: Date.now(), v });
+                    while (h.length > 200 || (h.length > 1 && Date.now() - h[0].t > 7200e3)) h.shift();
+                    const ref = h.find(x => Date.now() - x.t <= 3600e3);
+                    if (ref && Date.now() - ref.t > 120000) { out.oiChg = v / ref.v - 1; out.src.push('BingX OI'); }
                 }
             } catch (e) {}
             const key = safeStorage.get('cg_key');
@@ -489,6 +509,7 @@
             }
             if (d) {
                 if (d.imb !== null) s += Math.round(d.imb * 8);
+                if (d.flow !== null && d.flow !== undefined) { s += Math.round(d.flow * 6); if (Math.abs(d.flow) > 0.2) n.push(d.flow > 0 ? 'taker mua áp đảo' : 'taker bán áp đảo'); }
                 if (d.oiChg !== null && dir) {
                     if (d.oiChg > 0.01) { s += dir * 6; n.push('OI tăng xác nhận'); }
                     else if (d.oiChg < -0.01) { s -= dir * 6; n.push('OI giảm (đà yếu)'); }
@@ -516,8 +537,8 @@
             const d = state.deriv, f = state.fundingRate;
             const pct = v => v === null || v === undefined || isNaN(v) ? '--' : (v * 100).toFixed(2) + '%';
             const w = x => x ? `${fmtPrice(x.p)} (${fmtCompact(x.usd)})` : '--';
-            el.innerHTML = `<div>Funding <b>${f === null || isNaN(f) ? '--' : (f * 100).toFixed(4) + '%'}</b> • OI 5h <b>${d ? pct(d.oiChg) : '--'}</b> • L/S <b>${d && d.ls ? d.ls.toFixed(2) : '--'}</b> • Thanh lý 4h L/S <b>${d && d.liqL !== null ? fmtCompact(d.liqL) + '/' + fmtCompact(d.liqS) : '--'}</b></div>
-              <div>Tường mua <b>${d ? w(d.bidWall) : '--'}</b> • Tường bán <b>${d ? w(d.askWall) : '--'}</b> • Lệch sổ lệnh <b>${d && d.imb !== null ? (d.imb * 100).toFixed(0) + '%' : '--'}</b></div>
+            el.innerHTML = `<div>Funding <b>${f === null || isNaN(f) ? '--' : (f * 100).toFixed(4) + '%'}</b> • OI <b>${d ? pct(d.oiChg) : '--'}</b> • L/S <b>${d && d.ls ? d.ls.toFixed(2) : '--'}</b> • Thanh lý 4h L/S <b>${d && d.liqL !== null ? fmtCompact(d.liqL) + '/' + fmtCompact(d.liqS) : '--'}</b></div>
+              <div>Tường mua <b>${d ? w(d.bidWall) : '--'}</b> • Tường bán <b>${d ? w(d.askWall) : '--'}</b> • Lệch sổ lệnh <b>${d && d.imb !== null ? (d.imb * 100).toFixed(0) + '%' : '--'}</b> • Taker <b>${d && d.flow !== null ? (d.flow > 0 ? '+' : '') + (d.flow * 100).toFixed(0) + '%' : '--'}</b></div>
               <div class="text-slate-500">Nguồn: ${state.dataSource}${d && d.src.length ? ' + ' + d.src.join(', ') : ''}${d && d.cgOk ? '' : ' • <button onclick="setCgKey()" class="underline text-amber-300">Nhập Coinglass API key</button>'}</div>`;
         }
 
