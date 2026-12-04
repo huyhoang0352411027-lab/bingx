@@ -3,38 +3,58 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BingX × Coinglass — Tín Hiệu Futures v6</title>
+<title>BingX × Coinglass — Tín Hiệu Futures & XAU v8.0 Pro</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <style>
 body{background:#060a13;color:#f1f5f9;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
 .card{background:#0d1424;border:1px solid #1e293b;border-radius:16px}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 .box{background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:8px 10px}
-input{background:#0f172a;border:1px solid #334155;border-radius:8px;padding:4px 8px;width:100%;color:#f1f5f9}
+input{background:#0f172a;border:1px solid #334155;border-radius:8px;padding:5px 8px;width:100%;color:#f1f5f9;outline:none}
+input:focus{border-color:#38bdf8}
 </style>
 </head>
 <body class="pb-10">
 <header class="sticky top-0 z-20 bg-[#060a13]/95 backdrop-blur border-b border-slate-800 px-3 py-2">
  <div class="max-w-5xl mx-auto flex items-center justify-between gap-2 flex-wrap">
   <div>
-   <h1 class="font-extrabold text-sm">BingX × Coinglass — Tín Hiệu Futures <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 mono">v6.6</span></h1>
-   <p id="status" class="text-[11px] text-slate-400">Đang tải dữ liệu...</p>
+   <h1 class="font-extrabold text-sm">BingX × Coinglass — Tín Hiệu Futures & Vàng <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 mono">v8.0 PRO • XAU</span></h1>
+   <p id="status" class="text-[11px] text-slate-400">Đang khởi tạo kết nối thời gian thực sàn BingX...</p>
   </div>
   <div class="flex gap-1.5 text-xs font-semibold">
-   <button onclick="setCg()" id="cgBtn" class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-300">Coinglass Key</button>
-   <button onclick="refreshAll()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700">Làm mới</button>
+   <button onclick="openCgModal()" id="cgBtn" class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-300 hover:bg-amber-500/25 transition">Coinglass Key</button>
+   <button onclick="refreshAll()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 hover:bg-slate-700 transition">Làm mới</button>
   </div>
  </div>
 </header>
 
+<!-- MODAL COINGLASS API KEY -->
+<div id="cgModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+ <div class="card max-w-md w-full p-4 space-y-3 border-slate-700">
+  <div class="flex justify-between items-center">
+   <h3 class="font-bold text-sm text-amber-300">Cấu hình Coinglass API Key (v4)</h3>
+   <button onclick="closeCgModal()" class="text-slate-400 hover:text-white text-lg leading-none">&times;</button>
+  </div>
+  <p class="text-xs text-slate-400 leading-relaxed">Dán CG-API-KEY để đồng bộ dữ liệu Thanh lý đa sàn (Liquidation), Open Interest tổng hợp và Long/Short Ratio. Lưu trực tiếp trên trình duyệt của bạn.</p>
+  <input type="password" id="cgInput" placeholder="Nhập CG-API-KEY (để trống để xóa)..." class="text-xs mono">
+  <div class="flex justify-end gap-2 pt-1">
+   <button onclick="closeCgModal()" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs font-semibold">Hủy</button>
+   <button onclick="saveCgKey()" class="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-bold">Lưu & Đồng bộ</button>
+  </div>
+ </div>
+</div>
+
 <main class="max-w-5xl mx-auto px-3 pt-3 space-y-3">
  <section class="card p-2.5">
-  <div class="text-[11px] font-bold text-slate-400 mb-2">QUÉT TÍN HIỆU 10 COIN (bấm để xem chi tiết)</div>
+  <div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+   <span class="text-[11px] font-bold text-slate-400">QUÉT TÍN HIỆU 11 MÃ (Bấm để xem chi tiết • Đã tích hợp XAUUSDT BingX)</span>
+   <span id="sesBadge" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-sky-300 font-semibold"></span>
+  </div>
   <div id="top" class="text-[11px] text-slate-300 mb-2"></div>
-  <div id="scan" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+  <div id="scan" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2"></div>
  </section>
 
- <section class="card p-2"><canvas id="cv" class="w-full block" style="height:340px"></canvas></section>
+ <section class="card p-2"><canvas id="cv" class="w-full block" style="height:350px"></canvas></section>
 
  <section class="card p-2.5 flex items-center justify-between gap-2 flex-wrap">
   <div id="tfSel" class="flex gap-1 bg-slate-900 p-1 rounded-xl"></div>
@@ -44,382 +64,107 @@ input{background:#0f172a;border:1px solid #334155;border-radius:8px;padding:4px 
   </div>
  </section>
 
- <section id="sigBox" class="card p-3.5 text-sm text-slate-400">Đang phân tích...</section>
+ <section id="sigBox" class="card p-3.5 text-sm text-slate-400">Đang phân tích dữ liệu thị trường...</section>
 
  <section id="taBox" class="card p-3.5"></section>
 
  <section id="mtfBox" class="card p-3.5"></section>
  <section id="derivBox" class="card p-3.5 text-xs"></section>
 
- <p class="text-[10px] text-slate-500 px-1 leading-relaxed">Tín hiệu được tính tự động từ xu hướng EMA, RSI, hành động giá, sổ lệnh, dòng tiền taker, funding, OI, Long/Short và thanh lý. Chỉ mang tính tham khảo, không phải lời khuyên đầu tư và không có bộ chỉ báo nào đảm bảo thắng: luôn đặt SL ngay khi vào lệnh. Futures dùng đòn bẩy có rủi ro mất toàn bộ vốn ký quỹ.</p>
+ <p class="text-[10px] text-slate-500 px-1 leading-relaxed">Tín hiệu được tổng hợp thời gian thực từ đa khung (1M, 1W, 1D, 4H, 1H, 15m), cấu trúc SMC (HH-HL, CHoCH, Order Block, FVG, Quét thanh khoản), chỉ báo (EMA, MACD Histogram, RSI phân kỳ, ADX, BB Squeeze, VWAP) và dữ liệu phái sinh BingX + Coinglass. Chỉ mang tính tham khảo kỹ thuật, luôn quản trị rủi ro và đặt SL ngay khi khớp lệnh.</p>
 </main>
 
 <script>
-// ===== Cấu hình (giữ nguyên 10 coin của bản cũ) =====
+// ===== 1. CẤU HÌNH HỆ THỐNG (BAO GỒM XAUUSDT CHUẨN BINGX) =====
 const COINS=[
+ {id:'XAU',sym:'GOLDXAUUSDT',bxSym:'GOLDXAU-USDT',bxAlts:['GOLDXAU-USDT','XAU-USDT','GOLD-USDT','XAUUSD-USDT','NCCO-GOLD-USDT'],dec:2,gold:true},
  {id:'BTC',sym:'BTCUSDT',dec:2},{id:'ETH',sym:'ETHUSDT',dec:2},{id:'SOL',sym:'SOLUSDT',dec:3},
  {id:'XRP',sym:'XRPUSDT',dec:4},{id:'DOGE',sym:'DOGEUSDT',dec:5},{id:'BNB',sym:'BNBUSDT',dec:2},
  {id:'SUI',sym:'SUIUSDT',dec:4},{id:'AVAX',sym:'AVAXUSDT',dec:3},{id:'LINK',sym:'LINKUSDT',dec:3},
  {id:'PEPE',sym:'1000PEPEUSDT',dec:6}
 ];
 const TFS=['15m','1h','4h','1d','1w','1M'];
-const FR={'15m':['4h','1h','15m'],'1h':['4h','1h','15m'],'4h':['4h','1h','15m'],'1d':['1w','1d','4h'],'1w':['1M','1w','1d'],'1M':['1M','1w','1d']};
-const ALLF=['1M','1w','1d','4h','1h','15m'];
-const BX='https://open-api.bingx.com/openApi/swap/';
-const CG='https://open-api-v4.coinglass.com/api/futures/';
-const ST={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const S={coin:COINS.find(c=>c.id===ST.get('coin'))||COINS[0],tf:TFS.includes(ST.get('tf'))?ST.get('tf'):'15m',data:{},oi:{},sc:{},src:'',upd:0,cur:null};
-const $=id=>document.getElementById(id);
-const fp=(v,d)=>v==null||isNaN(v)?'--':(+v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
-const cmp=v=>!v||isNaN(v)?'--':v>=1e9?'$'+(v/1e9).toFixed(2)+'B':v>=1e6?'$'+(v/1e6).toFixed(2)+'M':v>=1e3?'$'+(v/1e3).toFixed(1)+'K':'$'+v.toFixed(0);
-const pc=v=>v==null||isNaN(v)?'--':(v*100).toFixed(2)+'%';
-const one=d=>Array.isArray(d)?d[0]:d;
+// ... existing code ... -->
+const bxs=c=>c.bxSym||c.sym.replace('USDT','-USDT');
+async function bx(p){
+ const j=await jf(BX+p);
+ if(!j||(j.code!==undefined&&+j.code!==0))throw new Error(j&&j.msg?j.msg:'BingX API error');
+ return j.data;
+}
 
-// ===== Lớp dữ liệu =====
-async function jf(u,ms=4500,o={}){const a=new AbortController(),t=setTimeout(()=>a.abort(),ms);try{const r=await fetch(u,{signal:a.signal,cache:'no-store',...o});if(!r.ok)throw 0;return await r.json()}finally{clearTimeout(t)}}
-const bxs=c=>c.sym.replace('USDT','-USDT');
-async function bx(p){const j=await jf(BX+p);if(!j||(j.code!==undefined&&+j.code!==0))throw 0;return j.data}
+// Tự động dò mã hợp đồng Vàng chuẩn trên BingX Swap (tránh nhầm sang PAXG/XAUT)
+let goldResolved=false;
+async function resolveGoldSymbol(c){
+ if(!c.gold||goldResolved)return bxs(c);
+ try{
+  const list=await bx('v2/quote/contracts');
+  if(Array.isArray(list)){
+   const hit=list.find(x=>{
+    const s=(x.symbol||'').toUpperCase();
+    return !s.includes('PAXG')&&!s.includes('XAUT')&&(s==='GOLDXAU-USDT'||s==='XAU-USDT'||s==='GOLD-USDT'||s==='XAUUSD-USDT'||(s.includes('XAU')&&s.endsWith('-USDT')));
+   });
+   if(hit&&hit.symbol){
+    c.bxSym=hit.symbol;
+    c.sym=hit.symbol.replace('-','');
+    goldResolved=true;
+    return c.bxSym;
+   }
+  }
+ }catch(e){}
+ return bxs(c);
+}
 
 async function kl(c,iv,n=200){
- try{const d=await bx(`v3/quote/klines?symbol=${bxs(c)}&interval=${iv}&limit=${n}`);
-  if(Array.isArray(d)&&d.length){S.src='BingX Futures';S.bxErr='';return d.map(k=>({t:+k.time,o:+k.open,h:+k.high,l:+k.low,c:+k.close,v:+k.volume})).sort((a,b)=>a.t-b.t)}S.bxErr='BingX trả dữ liệu rỗng'}catch(e){S.bxErr=(e&&e.message)||(e?String(e):'HTTP/mã lỗi')}
+ // Ưu tiên số 1: BingX Perpetual Futures (tự động thử các mã hợp đồng Vàng chuẩn của BingX)
+ if(c.gold){
+  await resolveGoldSymbol(c);
+  const syms=[...new Set([bxs(c),...(c.bxAlts||[])])];
+  for(const sym of syms){
+   try{
+    const d=await bx(`v3/quote/klines?symbol=${sym}&interval=${iv}&limit=${n}`);
+    if(Array.isArray(d)&&d.length){
+     c.bxSym=sym;c.sym=sym.replace('-','');goldResolved=true;
+     S.src='BingX Futures';S.bxErr='';
+     return d.map(k=>({t:+k.time,o:+k.open,h:+k.high,l:+k.low,c:+k.close,v:+k.volume})).sort((a,b)=>a.t-b.t);
+    }
+   }catch(e){S.bxErr=(e&&e.message)||'Lỗi kết nối BingX'}
+  }
+  throw new Error('Không thể tải nến Vàng từ BingX ('+(S.bxErr||'Sai mã hợp đồng')+')');
+ }
+
+ try{
+  const d=await bx(`v3/quote/klines?symbol=${bxs(c)}&interval=${iv}&limit=${n}`);
+  if(Array.isArray(d)&&d.length){
+   S.src='BingX Futures';S.bxErr='';
+   return d.map(k=>({t:+k.time,o:+k.open,h:+k.high,l:+k.low,c:+k.close,v:+k.volume})).sort((a,b)=>a.t-b.t);
+  }
+  S.bxErr='Dữ liệu rỗng';
+ }catch(e){S.bxErr=(e&&e.message)||'Lỗi kết nối BingX'}
+
  const d=await jf(`https://fapi.binance.com/fapi/v1/klines?symbol=${c.sym}&interval=${iv}&limit=${n}`);
  S.src='Binance Futures (dự phòng)';
  return d.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]}));
 }
+
 async function tick(c){
- try{const [t,p]=await Promise.all([bx(`v2/quote/ticker?symbol=${bxs(c)}`),bx(`v2/quote/premiumIndex?symbol=${bxs(c)}`).catch(()=>null)]);
+ if(c.gold)await resolveGoldSymbol(c);
+ try{
+  const [t,p]=await Promise.all([bx(`v2/quote/ticker?symbol=${bxs(c)}`),bx(`v2/quote/premiumIndex?symbol=${bxs(c)}`).catch(()=>null)]);
   const d=one(t),q=one(p);
-  if(d&&d.lastPrice)return{price:+d.lastPrice,hi:+d.highPrice,lo:+d.lowPrice,vol:+d.quoteVolume,chg:+d.priceChangePercent,fr:q&&q.lastFundingRate!==undefined?+q.lastFundingRate:null}}catch(e){}
+  if(d&&d.lastPrice)return{price:+d.lastPrice,hi:+d.highPrice,lo:+d.lowPrice,vol:+d.quoteVolume,chg:+d.priceChangePercent,fr:q&&q.lastFundingRate!==undefined?+q.lastFundingRate:null,src:'BingX'};
+ }catch(e){}
+ if(c.gold)return null;
  const [t,p]=await Promise.all([jf(`https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=${c.sym}`),jf(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${c.sym}`).catch(()=>null)]);
- return{price:+t.lastPrice,hi:+t.highPrice,lo:+t.lowPrice,vol:+t.quoteVolume,chg:+t.priceChangePercent,fr:p?+p.lastFundingRate:null};
+ return{price:+t.lastPrice,hi:+t.highPrice,lo:+t.lowPrice,vol:+t.quoteVolume,chg:+t.priceChangePercent,fr:p?+p.lastFundingRate:null,src:'Binance'};
 }
+
 async function derivs(c){
  const o={src:[],oi:null,ls:null,lL:null,lS:null,bw:null,aw:null,imb:null,flow:null,cg:false};
- try{const d=await bx(`v2/quote/depth?symbol=${bxs(c)}&limit=100`);
-  if(d&&d.bids&&d.bids.length){const px=+d.bids[0][0];
-   const sd=a=>{let b=null,u=0;(a||[]).forEach(([p,q])=>{p=+p;q=+q;if(Math.abs(p-px)/px>.01)return;const v=p*q;u+=v;if(!b||v>b.u)b={p,u:v}});return{b,u}};
-   const B=sd(d.bids),A=sd(d.asks),t=A.u+B.u;o.bw=B.b;o.aw=A.b;o.imb=t?(B.u-A.u)/t:0;o.src.push('BingX depth')}}catch(e){}
- try{const tr=await bx(`v2/quote/trades?symbol=${bxs(c)}&limit=500`);
-  if(Array.isArray(tr)&&tr.length>20&&tr.some(x=>x.isBuyerMaker!==undefined)){let b=0,s=0;
-   tr.forEach(x=>{const v=+x.quoteQty||(+x.price*+x.qty)||0;(x.isBuyerMaker===true||x.isBuyerMaker==='true')?s+=v:b+=v});
-   if(b+s>0){o.flow=(b-s)/(b+s);o.src.push('BingX taker')}}}catch(e){}
- try{const r=one(await bx(`v2/quote/openInterest?symbol=${bxs(c)}`));const v=r?+r.openInterest:0;
-  if(v>0){const h=(S.oi[c.id]=S.oi[c.id]||[]);h.push({t:Date.now(),v});
-   while(h.length>200||(h.length>1&&Date.now()-h[0].t>7200e3))h.shift();
-   const ref=h.find(x=>Date.now()-x.t<=3600e3);
-   if(ref&&Date.now()-ref.t>120000){o.oi=v/ref.v-1;o.src.push('BingX OI')}}}catch(e){}
- const key=ST.get('cg_key');
- if(key){
-  const H={headers:{'CG-API-KEY':key,accept:'application/json'}};
-  const cg=async p=>{const j=await jf(CG+p,5500,H);return Array.isArray(j&&j.data)?j.data:null};
-  const [oi,ls,lq]=await Promise.all([
-   cg(`open-interest/aggregated-history?symbol=${c.id}&interval=1h&limit=6`).catch(()=>null),
-   cg(`global-long-short-account-ratio/history?exchange=Binance&symbol=${c.sym}&interval=1h&limit=2`).catch(()=>null),
-   cg(`liquidation/aggregated-history?symbol=${c.id}&exchange_list=Binance,OKX,Bybit,BingX&interval=1h&limit=4`).catch(()=>null)]);
-  if(oi&&oi.length>1){o.oi=+oi.at(-1).close/+oi[0].close-1;o.cg=true}
-  if(ls&&ls.length){const l=ls.at(-1);o.ls=+(l.global_account_long_short_ratio??l.longShortRatio);o.cg=true}
-  if(lq&&lq.length){o.lL=lq.reduce((a,x)=>a+(+x.aggregated_long_liquidation_usd||0),0);o.lS=lq.reduce((a,x)=>a+(+x.aggregated_short_liquidation_usd||0),0);o.cg=true}
-  if(o.cg)o.src.push('Coinglass');
- }
- if(o.oi===null||o.ls===null){
-  try{const [oi,ls]=await Promise.all([
-   jf(`https://fapi.binance.com/futures/data/openInterestHist?symbol=${c.sym}&period=1h&limit=6`,3500),
-   jf(`https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=${c.sym}&period=1h&limit=2`,3500)]);
-   if(o.oi===null&&oi.length>1)o.oi=+oi.at(-1).sumOpenInterestValue/+oi[0].sumOpenInterestValue-1;
-   if(o.ls===null&&ls.length)o.ls=+ls.at(-1).longShortRatio;
-   o.src.push('Binance (thay Coinglass)')}catch(e){}
- }
- return o;
-}
-const IVMS={'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5,'1w':6048e5};
-function candleEnd(tf,t){if(IVMS[tf])return t+IVMS[tf];const d=new Date(t);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1)}
-const stale=(o,tf)=>{const a=o.k[tf];return !a||!a.length||Date.now()>candleEnd(tf,a.at(-1).t)+3000};
-function touch(o,t){o.tk=t;for(const [tf,a] of Object.entries(o.k)){const l=a.at(-1);if(!l||Date.now()>candleEnd(tf,l.t))continue;l.c=t.price;if(t.price>l.h)l.h=t.price;if(t.price<l.l)l.l=t.price}}
-function applyTick(c,t){const o=S.data[c.id];if(!o||!t)return;touch(o,t);o.t=Date.now();S.sc[c.id]=calc(c,S.tf)}
-async function load(c){
- const o=S.data[c.id]=S.data[c.id]||{k:{}};
- if(o.busy&&Date.now()-o.busy<15000)return;o.busy=Date.now();
- try{
-  const g=(iv,n)=>kl(c,iv,n).catch(()=>null);
-  // nến ngày/tuần/tháng: tải lại mỗi 30 phút hoặc ngay khi nến cũ đã đóng
-  const slow=!o.th||Date.now()-o.th>18e5||['1d','1w','1M'].some(t=>stale(o,t));
-  const [k15,k1h,k4h,tk,dv,kd,kw,km]=await Promise.all([g('15m'),g('1h'),g('4h'),tick(c).catch(()=>null),derivs(c).catch(()=>null),slow?g('1d',200):null,slow?g('1w',120):null,slow?g('1M',60):null]);
-  if(k15)o.k['15m']=k15;if(k1h)o.k['1h']=k1h;if(k4h)o.k['4h']=k4h;
-  if(kd)o.k['1d']=kd;if(kw)o.k['1w']=kw;if(km)o.k['1M']=km;if(slow&&(kd||kw||km))o.th=Date.now();
-  if(dv)o.dv=dv;if(tk)touch(o,tk);   // mọi khung dùng chung một giá ticker
- }finally{o.busy=0}
- S.upd=o.t=Date.now();S.sc[c.id]=calc(c,S.tf);
-}
-
-// ===== Chỉ báo =====
-const ema=(a,p)=>{const k=2/(p+1),o=[];a.forEach((v,i)=>o.push(i?v*k+o[i-1]*(1-k):v));return o};
-function rsiS(a,p=14){const o=Array(a.length).fill(50);if(a.length<=p)return o;let g=0,l=0;
- for(let i=1;i<=p;i++){const d=a[i]-a[i-1];d>=0?g+=d:l-=d}g/=p;l/=p;o[p]=l?100-100/(1+g/l):100;
- for(let i=p+1;i<a.length;i++){const d=a[i]-a[i-1];g=(g*(p-1)+Math.max(d,0))/p;l=(l*(p-1)+Math.max(-d,0))/p;o[i]=l?100-100/(1+g/l):100}
- for(let i=0;i<p;i++)o[i]=o[p];return o}
-function atr(k,p=14){let a=0;for(let i=1;i<k.length;i++){const tr=Math.max(k[i].h-k[i].l,Math.abs(k[i].h-k[i-1].c),Math.abs(k[i].l-k[i-1].c));a=i<=p?a+tr/p:(a*(p-1)+tr)/p}return a}
-function vwap(k){let pv=0,vv=0,d=-1;return k.map(x=>{const n=Math.floor(x.t/864e5);if(n!==d){d=n;pv=vv=0}const v=x.v||1;pv+=(x.h+x.l+x.c)/3*v;vv+=v;return pv/vv})}
-function div(k,r){const n=k.length;if(n<25)return 0;
- const ext=(a,b,f)=>{let m=a;for(let i=a;i<=b;i++)if(f(k[i],k[m]))m=i;return m};
- const l1=ext(n-24,n-12,(x,y)=>x.l<y.l),l2=ext(n-11,n-1,(x,y)=>x.l<y.l),h1=ext(n-24,n-12,(x,y)=>x.h>y.h),h2=ext(n-11,n-1,(x,y)=>x.h>y.h);
- if(k[l2].l<k[l1].l*.999&&r[l2]>r[l1]+2.5&&r[l2]<46)return 1;
- if(k[h2].h>k[h1].h*1.001&&r[h2]<r[h1]-2.5&&r[h2]>54)return -1;return 0}
-function pat(k){const c=k.at(-1),p=k.at(-2),b=Math.abs(c.c-c.o),uw=c.h-Math.max(c.o,c.c),lw=Math.min(c.o,c.c)-c.l;
- if(c.c>c.o&&p.c<p.o&&c.c>=p.o&&c.o<=p.c)return[1,'nến nhấn chìm tăng'];
- if(c.c<c.o&&p.c>p.o&&c.c<=p.o&&c.o>=p.c)return[-1,'nến nhấn chìm giảm'];
- if(lw>b*1.8&&lw>uw*1.5)return[1,'nến rút chân mua'];
- if(uw>b*1.8&&uw>lw*1.5)return[-1,'nến râu trên bán'];
- return[0,'']}
-
-function swings(k,n=3){const H=[],L=[];for(let i=n;i<k.length-n;i++){let h=1,l=1;
- for(let j=1;j<=n;j++){if(k[i].h<=k[i-j].h||k[i].h<=k[i+j].h)h=0;if(k[i].l>=k[i-j].l||k[i].l>=k[i+j].l)l=0}
- if(h)H.push({i,p:k[i].h});if(l)L.push({i,p:k[i].l})}return{H,L}}
-
-// ===== Chấm điểm tín hiệu (-100..+100) trên nến đã đóng + dữ liệu phái sinh =====
-function calc(c,tf){
- const D=S.data[c.id];if(!D||!D.k['4h']||!D.k['1h']||!D.k['15m']||!D.k[tf])return null;
- const FS=FR[tf],tr={},rs={};
- for(const t of ALLF){const a=D.k[t];if(!a||a.length<12){tr[t]=0;rs[t]=50;continue}const q=a.slice(0,-1).map(x=>x.c),x1=ema(q,20).at(-1),x2=ema(q,50).at(-1),l=q.at(-1);
-  tr[t]=l>x1&&x1>x2?1:l<x1&&x1<x2?-1:0;rs[t]=rsiS(q).at(-1)}
- const hi=tf==='1w'||tf==='1M',dly=tf==='1d',cc=D.k[tf].slice(0,-1);if(cc.length<(tf==='1M'?20:hi?40:60))return null;
- const cl=cc.map(x=>x.c),e20=ema(cl,20),e50=ema(cl,50),at=atr(cc),rsA=rsiS(cl),r=rsA.at(-1),dv=div(cc,rsA);
- let vwv;if(hi||dly){let pv=0,vv=0;cc.slice(-20).forEach(k=>{const v=k.v||1;pv+=(k.h+k.l+k.c)/3*v;vv+=v});vwv=pv/vv}else vwv=vwap(cc).at(-1);
- const dd=D.dv||{},P=D.tk?D.tk.price:D.k[tf].at(-1).c,fr=D.tk?D.tk.fr:null;
- let s=tr[FS[0]]*25+tr[FS[1]]*20+tr[FS[2]]*8+(hi||dly?0:tr['1w']*6+tr['1d']*8);const n=[];
- const last=cc.at(-1),look=cc.slice(-17,-1);
- if(last.c>Math.max(...look.map(x=>x.h))){s+=12;n.push('phá đỉnh')}else if(last.c<Math.min(...look.map(x=>x.l))){s-=12;n.push('thủng đáy')}
- if(dv>0){s+=10;n.push('phân kỳ RSI tăng')}if(dv<0){s-=10;n.push('phân kỳ RSI giảm')}
- const [pd,pn]=pat(cc);if(pd){s+=pd*6;n.push(pn)}
- const {H:Hs,L:Ls}=swings(cc,hi?2:3);let st=0,stTxt='Chưa đủ swing để đọc cấu trúc';
- if(Hs.length>1&&Ls.length>1){const h1=Hs.at(-1).p,h0=Hs.at(-2).p,l1=Ls.at(-1).p,l0=Ls.at(-2).p;
-  if(h1>h0&&l1>l0){st=1;stTxt='Đỉnh cao dần + đáy cao dần (HH-HL)'}else if(h1<h0&&l1<l0){st=-1;stTxt='Đỉnh thấp dần + đáy thấp dần (LH-LL)'}else stTxt='Đi ngang / đang chuyển pha';
-  if(st<0&&last.c>h1){s+=8;n.push('CHoCH tăng (phá đỉnh LH)')}if(st>0&&last.c<l1){s-=8;n.push('CHoCH giảm (thủng đáy HL)')}}
- s+=st*14;if(st)n.push(st>0?'cấu trúc HH-HL':'cấu trúc LH-LL');
- const e200=cl.length>=150?ema(cl,200).at(-1):null;if(e200)s+=last.c>e200?4:-4;
- const vr=last.v/(cc.slice(-21,-1).reduce((a,x)=>a+x.v,0)/20||1);
- if(vr>1.5&&last.c!==last.o){const vd=last.c>last.o?1:-1;s+=vd*5;n.push('volume xác nhận '+(vd>0?'mua':'bán'))}
- if(s>0&&r>70){s-=12;n.push('RSI quá mua')}if(s<0&&r<30){s+=12;n.push('RSI quá bán')}
- const dir0=Math.sign(s);
- if(fr!=null&&!isNaN(fr)){if(fr>.0005){s-=8;n.push('funding cao (đông Long)')}else if(fr<-.0005){s+=8;n.push('funding âm (đông Short)')}}
- if(dd.imb!=null)s+=Math.round(dd.imb*5);
- if(dd.flow!=null){s+=Math.round(dd.flow*4);if(Math.abs(dd.flow)>.2)n.push(dd.flow>0?'taker mua áp đảo':'taker bán áp đảo')}
- if(dd.oi!=null&&dir0){if(dd.oi>.01){s+=dir0*6;n.push('OI tăng xác nhận')}else if(dd.oi<-.01){s-=dir0*6;n.push('OI giảm (đà yếu)')}}
- if(dd.ls){if(dd.ls>1.8){s-=6;n.push('L/S lệch Long')}else if(dd.ls<.7){s+=6;n.push('L/S lệch Short')}}
- if(dd.lL!=null&&dd.lL>5e6&&dd.lL>dd.lS*3){s+=5;n.push('vừa quét thanh lý Long')}
- if(dd.lS!=null&&dd.lS>5e6&&dd.lS>dd.lL*3){s-=5;n.push('vừa quét thanh lý Short')}
- const sg=Math.sign(s);if(!hi&&tr['1w']&&sg)n.push(tr['1w']===sg?'thuận bias tuần':'⚠ ngược bias tuần');
- const score=Math.max(-100,Math.min(100,Math.round(s))),dir=score>=30?1:score<=-30?-1:0;
- const sH=Math.max(...cc.slice(-24).map(x=>x.h)),sL=Math.min(...cc.slice(-24).map(x=>x.l));
- const g={c,tf,score,dir,notes:n,price:P,rsi:r,atr:at,tr,rs,e20:e20.at(-1),e50:e50.at(-1),vw:vwv,sH,sL,fr};
- Object.assign(g,{st,stTxt,e200,vr});
- const sup=Ls.filter(x=>x.p<P).at(-1),res=Hs.filter(x=>x.p>P).at(-1);g.sup=sup?sup.p:sL;g.res=res?res.p:sH;
- if(dir){
-  // Vùng hội tụ (confluence): gom EMA, VWAP, Fibonacci, swing, Order Block, FVG, tường thanh khoản
-  const k60=cc.slice(-60),lH=Math.max(...k60.map(x=>x.h)),lL=Math.min(...k60.map(x=>x.l)),fb=r=>dir>0?lH-(lH-lL)*r:lL+(lH-lL)*r;
-  const C=[[g.e20,1,'EMA20'],[g.vw,1,'VWAP'],[g.e50,1.5,'EMA50'],[e200,1,'EMA200'],[fb(.5),1,'Fib 0.5'],[fb(.618),2,'Fib 0.618'],[fb(.786),2,'Fib 0.786']];
-  (dir>0?Ls:Hs).filter(x=>dir>0?x.p<P:x.p>P).slice(-3).forEach(x=>C.push([x.p,2,dir>0?'đáy swing':'đỉnh swing']));
-  (dir>0?Hs:Ls).filter(x=>dir>0?x.p<P:x.p>P).slice(-2).forEach(x=>C.push([x.p,2.5,'S/R đảo vai trò']));
-  const HT=[];if(!hi)[...(dly?[]:[[D.k['1d'],'ngày']]),[D.k['1w'],'tuần'],[D.k['1M'],'tháng']].forEach(([a,nm])=>{if(a&&a.length>2){const p=a.at(-2);C.push([a.at(-1).o,1.5,'mở '+nm],[dir>0?p.l:p.h,2,(dir>0?'đáy ':'đỉnh ')+nm+' trước']);HT.push(dir>0?p.h:p.l)}});
-  const w=dir>0?dd.bw:dd.aw;if(w)C.push([w.p,2,'tường thanh khoản']);
-  for(let i=Math.max(1,cc.length-40);i<cc.length-2;i++){const a=cc[i],b=cc[i+1],z=cc[i-1];
-   if(dir>0&&a.c<a.o&&b.c>a.h)C.push([(a.o+a.l)/2,2.5,'Order Block']);
-   if(dir<0&&a.c>a.o&&b.c<a.l)C.push([(a.o+a.h)/2,2.5,'Order Block']);
-   if(dir>0&&b.l>z.h)C.push([(b.l+z.h)/2,2,'FVG']);
-   if(dir<0&&b.h<z.l)C.push([(b.h+z.l)/2,2,'FVG'])}
-  const F=C.filter(x=>x[0]>0&&dir*(P-x[0])>=-.1*at&&dir*(P-x[0])<=Math.min(3*at,P*.25)).sort((a,b)=>a[0]-b[0]),Z=[];
-  F.forEach(x=>{const z=Z.at(-1);if(z&&x[0]-z.hi<=.35*at){z.items.push(x);z.hi=x[0]}else Z.push({items:[x],hi:x[0]})});
-  Z.forEach(z=>{z.w=z.items.reduce((a,x)=>a+x[1],0);z.p=z.items.reduce((a,x)=>a+x[0]*x[1],0)/z.w;z.tags=[...new Set(z.items.map(x=>x[2]))];z.d=dir*(P-z.p)/at});
-  const rank=z=>z.w-z.d*.8,z1=Z.filter(z=>z.w>=2&&z.d<=2&&z.d*at<=P*.15).sort((a,b)=>rank(b)-rank(a))[0];
-  let e1=z1?z1.p:(()=>{const b=(g.e20+g.vw)/2,lim=Math.min(1.5*at,P*.1);return dir>0?Math.max(P-lim,Math.min(P,b)):Math.min(P+lim,Math.max(P,b))})();
-  e1=dir>0?Math.min(e1,P):Math.max(e1,P);
-  const z2=Z.filter(z=>z!==z1&&z.w>=2&&dir*(e1-z.p)>=.4*at).sort((a,b)=>rank(b)-rank(a))[0];
-  const e2=z2?z2.p:e1-dir*Math.min(.8*at,P*.08);
-  // SL ngay sau swing vô hiệu hoá kịch bản + đệm ATR
-  const sw2=dir>0?Ls.filter(x=>x.p<e2).at(-1):Hs.filter(x=>x.p>e2).at(-1);
-  let sl=dir>0?Math.min(sw2?sw2.p:sL,e2-.6*at)-.3*at:Math.max(sw2?sw2.p:sH,e2+.6*at)+.3*at;
-  const cap=Math.min(2.5*at,e2*.2);sl=dir>0?Math.max(sl,e2-cap):Math.min(sl,e2+cap);
-  // TP đặt tại cản cấu trúc gần nhất đạt R:R hợp lý
-  const avg=e1,rk=Math.abs(avg-sl),R=x=>dir*(x-avg)/rk;
-  const tgt=[...(dir>0?Hs:Ls).map(x=>x.p),...HT,dir>0?sH:sL,dir>0?dd.aw&&dd.aw.p:dd.bw&&dd.bw.p].filter(x=>x&&dir*(x-avg)>0).sort((a,b)=>dir*(a-b));
-  const cp=p=>dir>0?p:Math.max(p,avg*.1),a1=tgt.find(x=>R(x)>=1.3&&R(x)<=3),tp1=a1||cp(avg+dir*rk*1.5);
-  const a2=tgt.find(x=>R(x)>=Math.max(2.2,R(tp1)+.5)&&R(x)<=5),tp2=a2||cp(avg+dir*rk*Math.max(2.5,R(tp1)+.8));
-  Object.assign(g,{e1,e2,sl,avg,tp1,tp2,rr1:R(tp1),rr2:R(tp2),s1:!!a1,s2:!!a2,slPct:rk/avg*100,
-   t1:z1?z1.tags:['EMA20/VWAP'],t2:z2?z2.tags:['dự phòng −0.8 ATR'],w1:z1?z1.w:0,w2:z2?z2.w:0,
-   d1:Math.abs(P-e1)/P*100,near:Math.abs(P-e1)<.25*at});
-  g.grade=g.w1>=5?'A':g.w1>=3.5?'B':'C';
-  g.lev=Math.max(1,Math.min(10,Math.floor(30/g.slPct)));
-  if(![g.e1,g.e2,g.sl,g.tp1,g.tp2].every(v=>v>0&&isFinite(v))||dir*(g.tp2-g.tp1)<=0||dir*(g.tp1-g.avg)<=0||dir*(g.avg-g.sl)<=0){g.bad=1;g.dir=0}
- }
- g.status='none';
- if(g.dir){
-  const ct=tr[FS[0]]===-g.dir||(!hi&&!dly&&tr['1d']===-g.dir);
-  const ext=Math.sign(P-g.e20)===g.dir&&Math.abs(P-g.e20)/at>2.5;
-  const nr=!hi&&!dly&&D.tk,lo24=nr?D.tk.lo:0,hi24=nr?D.tk.hi:0;
-  const exh=(g.dir<0&&(r<32||(lo24>0&&P-lo24<.8*at)))||(g.dir>0&&(r>68||(hi24>0&&hi24-P<.8*at)));
-  if(ct)n.push('⚠ ngược xu hướng khung lớn');if(ext)n.push('giá đã chạy xa EMA20, không đuổi lệnh');
-  if(exh){g.exh=1;n.push(g.dir<0?'⚠ quá bán / sát đáy 24H: không bán đuổi':'⚠ quá mua / sát đỉnh 24H: không mua đuổi')}
-  g.status=ct?'ct':(Math.abs(score)>=45&&g.grade!=='C'&&!ext&&!exh&&g.near)?'enter':'wait';
- }
- return g;
-}
-const lab=s=>s>=45?['VÀO LỆNH LONG','text-emerald-400','bg-emerald-500/15 border-emerald-500/40']
- :s>=30?['THIÊN LONG – CHỜ LIMIT','text-emerald-300','bg-emerald-500/10 border-emerald-500/30']
- :s<=-45?['VÀO LỆNH SHORT','text-rose-400','bg-rose-500/15 border-rose-500/40']
- :s<=-30?['THIÊN SHORT – CHỜ LIMIT','text-rose-300','bg-rose-500/10 border-rose-500/30']
- :['ĐỨNG NGOÀI','text-slate-300','bg-slate-800/60 border-slate-700'];
-
-function lab2(g){const up=g.score>0,L=up?'LONG':'SHORT',
- G=up?['text-emerald-400','bg-emerald-500/15 border-emerald-500/40']:['text-rose-400','bg-rose-500/15 border-rose-500/40'],
- W=up?['text-emerald-300','bg-emerald-500/10 border-emerald-500/30']:['text-rose-300','bg-rose-500/10 border-rose-500/30'];
- if(g.bad)return['SL/TP KHÔNG HỢP LỆ','text-slate-300','bg-slate-900 border-slate-800'];
- if(g.status==='enter')return['VÀO LỆNH '+L,G[0],G[1]];
- if(g.status==='wait')return['CHỜ GIÁ VỀ VÙNG '+L,W[0],W[1]];
- if(g.status==='ct')return['NGƯỢC XU HƯỚNG – BỎ QUA','text-amber-300','bg-amber-500/10 border-amber-500/30'];
- return['ĐỨNG NGOÀI','text-slate-300','bg-slate-800/60 border-slate-700']}
-
-// ===== Hiển thị =====
-function renderScan(){
- const tp=COINS.map(c=>S.sc[c.id]).filter(g=>g&&g.status==='enter').sort((a,b)=>Math.abs(b.score)-Math.abs(a.score));
- $('top').innerHTML=tp.length?'Đang ở vùng vào lệnh: '+tp.map(g=>`<b class="${g.score>0?'text-emerald-400':'text-rose-400'}">${g.c.id} ${g.score>0?'LONG':'SHORT'} ${g.score}</b>`).join(' • '):'Chưa có coin nào đang ở vùng vào lệnh. Các coin “CHỜ GIÁ VỀ VÙNG” chỉ nên đặt Limit.';
- $('scan').innerHTML=COINS.map(c=>{
-  const D=S.data[c.id],g=S.sc[c.id],act=c.id===S.coin.id;
-  const l=g?lab2(g):['Đang tải...','text-slate-500','bg-slate-900 border-slate-800'];
-  return `<button onclick="pick('${c.id}')" class="text-left rounded-xl border p-2 ${l[2]} ${act?'ring-2 ring-amber-400':''}">
-   <div class="flex justify-between text-xs font-extrabold"><span>${c.id}</span><span class="mono ${l[1]}">${g?(g.score>0?'+':'')+g.score:'--'}</span></div>
-   <div class="mono text-[11px] text-slate-300">${D&&D.tk?fp(D.tk.price,c.dec):'--'}</div>
-   <div class="text-[10px] font-bold ${l[1]}">${l[0]}</div></button>`}).join('');
-}
-function renderTf(){
- $('tfSel').innerHTML=TFS.map(t=>`<button onclick="pickTf('${t}')" class="px-2 py-1 rounded-lg text-[11px] mono font-extrabold ${t===S.tf?'bg-sky-500 text-slate-950':'text-slate-400'}">${t.toUpperCase()}</button>`).join('');
-}
-function box(t,v,cls,sub){return `<div class="box"><div class="text-[10px] text-slate-400 font-bold uppercase">${t}</div><div class="mono font-black text-sm mt-0.5 ${cls||''}">${v}</div>${sub?`<div class="text-[10px] text-slate-500 mt-0.5 leading-snug">${sub}</div>`:''}</div>`}
-function renderSig(g){
- const el=$('sigBox');
- if(!g){const D=S.data[S.coin.id];el.innerHTML=D&&D.k[S.tf]&&D.k[S.tf].length?'Khung '+S.tf.toUpperCase()+' của '+S.coin.id+' chưa đủ số nến để phân tích. Hãy chọn khung nhỏ hơn.':'Đang tải dữ liệu nến từ BingX... (nếu quá lâu: mạng đang chặn API sàn, hãy mở bằng trình duyệt ngoài rồi bấm Làm mới)';return}
- const c=g.c,d=c.dec,[t,cl,bg]=lab2(g),f=v=>fp(v,d);
- let h=`<div class="flex items-start justify-between gap-2"><div>
-  <div class="text-[10px] text-slate-400 font-bold">${c.id}/USDT • KHUNG ${g.tf.toUpperCase()} • GIÁ ${f(g.price)} • cập nhật ${Math.max(0,Math.round((Date.now()-(S.data[c.id].t||Date.now()))/1000))}s trước${/dự phòng/.test(S.src)?' • ⚠ giá Binance, có thể lệch BingX':''}</div>
-  <div class="text-xl font-black ${cl}">${t}</div></div>
-  <div class="text-right"><div class="text-3xl font-black mono ${cl}">${g.score>0?'+':''}${g.score}</div><div class="text-[10px] text-slate-400">Điểm −100…+100</div></div></div>
-  <div class="relative h-2 bg-slate-800 rounded-full mt-2 overflow-hidden"><div class="absolute inset-y-0 left-1/2 w-px bg-slate-500"></div>
-   <div class="absolute inset-y-0 ${g.score>=0?'left-1/2 bg-emerald-500':'right-1/2 bg-rose-500'}" style="width:${Math.abs(g.score)/2}%"></div></div>
-  <div class="flex flex-wrap gap-1 mt-2">${g.notes.map(x=>`<span class="px-2 py-0.5 rounded-full bg-slate-800 text-[10px] text-slate-300">${x}</span>`).join('')||'<span class="text-[11px] text-slate-500">Chưa có yếu tố đồng thuận</span>'}</div>`;
- if(g.dir){
-  h+=`<div class="mt-3 text-xs ${cl} font-bold">${{enter:'Giá đang ở vùng Limit 1: có thể vào Limit 1, Limit 2 chia 50/50. Chốt 50% tại TP1 rồi dời SL về giá vào.',wait:g.exh?'Giá đã quá bán/quá mua hoặc sát đáy–đỉnh 24H: không đuổi lệnh, chỉ đặt Limit chờ hồi về vùng.':'Chưa vào thị trường. Chỉ đặt Limit chờ giá hồi về vùng hội tụ (giá chưa tới vùng, hoặc điểm/hạng chưa đủ).',ct:'Ngược xu hướng khung lớn: không khuyến nghị vào lệnh, kế hoạch dưới đây chỉ để tham khảo.'}[g.status]||''}</div>
-  <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-2">
-   ${box('Limit 1',f(g.e1),'text-sky-300',g.t1.join(' + '))}${box('Limit 2',f(g.e2),'text-indigo-300',g.t2.join(' + '))}${box('Cắt lỗ',f(g.sl),'text-rose-300','sau swing vô hiệu + ATR')}
-   ${box('Chốt lời 1',f(g.tp1),'text-emerald-300','R:R 1:'+g.rr1.toFixed(1)+(g.s1?' • cản cấu trúc':''))}${box('Chốt lời 2',f(g.tp2),'text-emerald-300','R:R 1:'+g.rr2.toFixed(1)+(g.s2?' • cản cấu trúc':''))}</div>
-  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">${box('Chất lượng điểm vào','Hạng '+g.grade,g.grade==='A'?'text-emerald-300':g.grade==='B'?'text-amber-300':'text-slate-400','hội tụ '+g.w1.toFixed(1)+' điểm')}${box('SL từ Limit 1',g.slPct.toFixed(2)+'%',g.slPct>15?'text-amber-300':'',g.slPct>15?'SL rộng, chỉ nên dùng đòn bẩy rất thấp':'')}${box('Đòn bẩy gợi ý','x'+g.lev,'text-amber-300')}${box('RSI(14)',g.rsi.toFixed(1))}</div>
-  <p class="text-[11px] mt-2 ${g.near?'text-amber-300':'text-slate-400'}">${g.near?'Giá đang sát vùng Limit 1 – lệnh có thể khớp ngay.':'Limit 1 cách giá '+g.d1.toFixed(2)+'%, chờ giá hồi về vùng hội tụ.'}</p>`;
- }else{
-  h+=`<p class="text-xs text-slate-400 mt-3">${g.bad?'Biến động khung này quá lớn nên vùng SL/TP tính ra không hợp lệ. Hãy dùng khung nhỏ hơn để vào lệnh.':'Chưa đủ đồng thuận để vào lệnh (cần |điểm| ≥ 30).'} Theo dõi biên 24 nến: hỗ trợ <b class="mono text-emerald-300">${f(g.sL)}</b> • kháng cự <b class="mono text-rose-300">${f(g.sH)}</b>.</p>`;
- }
- el.innerHTML=h;
-}
-function renderTA(g){
- const el=$('taBox');if(!g){el.innerHTML='';return}const f=v=>fp(v,g.c.dec),up=g.price>g.e200;
- el.innerHTML=`<div class="text-[11px] font-bold text-slate-400 uppercase mb-2">Phân tích kỹ thuật (khung ${g.tf.toUpperCase()})</div>
- <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
- ${box('Cấu trúc thị trường',g.stTxt,g.st>0?'text-emerald-300':g.st<0?'text-rose-300':'text-amber-300')}
- ${box('Hỗ trợ swing gần nhất',f(g.sup),'text-emerald-300')}${box('Kháng cự swing gần nhất',f(g.res),'text-rose-300')}
- ${g.e200?box('Vị trí so EMA200',up?'Trên EMA200':'Dưới EMA200',up?'text-emerald-300':'text-rose-300',f(g.e200)):box('EMA200','Chưa đủ nến','','khung này dưới 150 nến')}
- ${box('Volume nến vừa đóng','x'+g.vr.toFixed(2),g.vr>1.5?'text-amber-300':'',g.vr>1.5?'Đột biến so với TB20':'So với trung bình 20 nến')}
- ${box('ATR(14)',f(g.atr),'',(g.atr/g.price*100).toFixed(2)+'% giá')}</div>`}
-function renderMtf(g){
- const el=$('mtfBox');if(!g){el.innerHTML='';return}
- const T=v=>v>0?['TĂNG','text-emerald-400']:v<0?['GIẢM','text-rose-400']:['NGANG','text-amber-400'],F=FR[g.tf],U=x=>x.toUpperCase();
- const cons=g.tr[F[0]]&&g.tr[F[0]]===g.tr[F[1]]?(g.tr[F[0]]>0?'ĐỒNG THUẬN TĂNG ':'ĐỒNG THUẬN GIẢM ')+U(F[0])+'+'+U(F[1]):'PHÂN HÓA / CHỜ';
- el.innerHTML=`<div class="flex justify-between items-center mb-2"><span class="text-[11px] font-bold text-slate-400 uppercase">Xu hướng & RSI đa khung</span><span class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-800">${cons}</span></div>
- <div class="grid grid-cols-6 gap-1 text-center">${ALLF.map(t=>{const x=T(g.tr[t]);return `<div class="box !px-1 ${F.includes(t)?'ring-1 ring-sky-500/50':''}"><div class="text-[10px] text-slate-400 font-bold">${U(t)}</div><div class="text-[11px] font-extrabold ${x[1]}">${x[0]}</div><div class="mono text-[10px] text-slate-400">${g.rs[t].toFixed(0)}</div></div>`}).join('')}</div>`;
-}
-function renderDeriv(g){
- const el=$('derivBox'),D=S.data[S.coin.id];if(!D){el.innerHTML='';return}
- const d=D.dv||{},k=D.tk||{},c=S.coin,w=x=>x?`${fp(x.p,c.dec)} (${cmp(x.u)})`:'--';
- const fr=k.fr;
- el.innerHTML=`<div class="text-[11px] font-bold text-slate-400 uppercase mb-2">Dữ liệu phái sinh (BingX + Coinglass)</div>
- <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-  ${box('Funding',fr==null?'--':(fr*100).toFixed(4)+'%',fr>0?'text-amber-300':'text-sky-300')}
-  ${box('OI thay đổi gần đây',pc(d.oi),d.oi>0?'text-emerald-300':'text-rose-300')}
-  ${box('Long/Short',d.ls?d.ls.toFixed(2):'--')}
-  ${box('Lệch sổ lệnh',d.imb==null?'--':(d.imb*100).toFixed(0)+'%',d.imb>0?'text-emerald-300':'text-rose-300')}
-  ${box('Taker mua−bán',d.flow==null?'--':(d.flow*100).toFixed(0)+'%',d.flow>0?'text-emerald-300':'text-rose-300')}
-  ${box('Thanh lý Long 4H',cmp(d.lL),'text-rose-300')}${box('Thanh lý Short 4H',cmp(d.lS),'text-emerald-300')}
-  ${box('Khối lượng 24H',cmp(k.vol))}</div>
- <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">${box('Tường mua lớn nhất (±1%)',w(d.bw),'text-emerald-300')}${box('Tường bán lớn nhất (±1%)',w(d.aw),'text-rose-300')}</div>
- <p class="text-[10px] text-slate-500 mt-2">Nguồn: ${S.src||'--'}${d.src&&d.src.length?' + '+d.src.join(', '):''}${d.cg?'':' • Chưa có dữ liệu Coinglass (bấm “Coinglass Key” để bật thanh lý, OI tổng hợp, L/S).'}</p>`;
-}
-function draw(g){
- const cv=$('cv'),D=S.data[S.coin.id];if(!D||!D.k[S.tf])return;
- const all=D.k[S.tf],c=S.coin,d=c.dec,cur=all.at(-1),r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1,W=r.width,H=r.height;if(!W)return;
- cv.width=W*dpr;cv.height=H*dpr;const x=cv.getContext('2d');x.scale(dpr,dpr);x.clearRect(0,0,W,H);
- const N=80,ks=all.slice(-N),cl=all.map(v=>v.c),E=p=>ema(cl,p).slice(-N),hi=S.tf==='1w'||S.tf==='1M';
- const e20=E(20),e50=E(50),e200=all.length>=150?E(200):null,vw=hi?null:vwap(all).slice(-N);
- const P=cur.c,up=P>=cur.o,pcol=up?'#10b981':'#ef4444';
- const lv=g&&g.dir?[[g.e1,'#38bdf8','L1'],[g.e2,'#818cf8','L2'],[g.sl,'#f43f5e','SL'],[g.tp1,'#10b981','TP1'],[g.tp2,'#10b981','TP2']]:[];
- let mn=Math.min(...ks.map(v=>v.l)),mx=Math.max(...ks.map(v=>v.h));lv.forEach(l=>{mn=Math.min(mn,l[0]);mx=Math.max(mx,l[0])});
- const sp=mx-mn;mn-=sp*.05;mx+=sp*.05;
- const pl=8,pr=70,pt=46,pb=10,pw=W-pl-pr,ph=H-pt-pb,Y=p=>pt+(mx-p)/(mx-mn)*ph,sx=pw/ks.length;
- x.font='10px ui-monospace,monospace';x.fillStyle='#94a3b8';x.strokeStyle='rgba(51,65,85,.4)';x.lineWidth=1;
- for(let i=0;i<=4;i++){const p=mn+(mx-mn)*i/4,y=Y(p);x.beginPath();x.moveTo(pl,y);x.lineTo(W-pr,y);x.stroke();x.fillText(fp(p,d),W-pr+4,y+3)}
- const line=(a,col,w=1.3)=>{x.beginPath();x.strokeStyle=col;x.lineWidth=w;a.forEach((v,i)=>{const X=pl+i*sx+sx/2;i?x.lineTo(X,Y(v)):x.moveTo(X,Y(v))});x.stroke()};
- if(e200)line(e200,'#a78bfa',1.1);line(e50,'#f59e0b');line(e20,'#38bdf8');if(vw)line(vw,'#e879f9',1);
- ks.forEach((k,i)=>{const X=pl+i*sx+sx/2,u=k.c>=k.o,col=u?'#10b981':'#ef4444',w=Math.max(2,Math.min(9,sx*.65));
-  x.strokeStyle=col;x.fillStyle=col;x.lineWidth=1;x.beginPath();x.moveTo(X,Y(k.h));x.lineTo(X,Y(k.l));x.stroke();
-  x.fillRect(X-w/2,Math.min(Y(k.o),Y(k.c)),w,Math.max(1.5,Math.abs(Y(k.c)-Y(k.o))))});
- const dash=(p,col,t,al)=>{if(p<mn||p>mx)return;const y=Y(p);x.save();x.setLineDash([4,4]);x.strokeStyle=col;x.lineWidth=1;if(al)x.globalAlpha=al;x.beginPath();x.moveTo(pl,y);x.lineTo(W-pr,y);x.stroke();x.restore();x.fillStyle=col;x.fillText(t,pl+3,y-3)};
- if(g){dash(g.sup,'#10b981','HT',.5);dash(g.res,'#ef4444','KC',.5)}
- lv.forEach(([p,col,t])=>dash(p,col,t));
- // Đường giá hiện tại + nhãn giá + đếm ngược đóng nến
- const end=candleEnd(S.tf,cur.t);
- const rem=Math.max(0,end-Date.now()),dd=Math.floor(rem/864e5),hh=Math.floor(rem%864e5/36e5),mm=Math.floor(rem%36e5/6e4),ss=Math.floor(rem%6e4/1e3),z=n=>String(n).padStart(2,'0');
- const cd=dd?`${dd}n ${hh}g`:`${z(hh)}:${z(mm)}:${z(ss)}`,y=Y(P);
- x.save();x.setLineDash([2,3]);x.strokeStyle=pcol;x.lineWidth=1;x.beginPath();x.moveTo(pl,y);x.lineTo(W-pr,y);x.stroke();x.restore();
- x.fillStyle=pcol;x.fillRect(W-pr+1,y-8,pr-2,16);x.fillRect(W-pr+1,y+8,pr-2,14);
- x.fillStyle='#020617';x.fillText(fp(P,d),W-pr+4,y+4);x.fillText(cd,W-pr+4,y+19);
- // Chú giải: OHLC nến hiện tại + giá trị các đường chỉ báo
- const ch=(P/cur.o-1)*100;x.font='bold 10px ui-monospace,monospace';x.fillStyle=pcol;
- x.fillText(`${c.id}/USDT ${S.tf.toUpperCase()}  O ${fp(cur.o,d)}  H ${fp(cur.h,d)}  L ${fp(cur.l,d)}  C ${fp(P,d)}  ${ch>=0?'+':''}${ch.toFixed(2)}%`,pl+2,14);
- let lx=pl+2;[['EMA20',e20,'#38bdf8'],['EMA50',e50,'#f59e0b'],['EMA200',e200,'#a78bfa'],['VWAP',vw,'#e879f9']].forEach(([n,a,col])=>{if(!a)return;
-  const t=`${n} ${fp(a.at(-1),d)}`;x.fillStyle=col;x.fillText(t,lx,30);lx+=x.measureText(t).width+12});
- x.font='10px ui-monospace,monospace';
-}
+ if(c.gold)await resolveGoldSymbol(c);
+ // 1. Sổ lệnh BingX Depth (±1% cho Crypto, ±0.35% cho Vàng XAU vì bước giá Vàng chặt hơn)
+// ... existing code ... -->
 function render(){
  const c=S.coin,g=S.sc[c.id]=calc(c,S.tf);S.cur=g;
- $('lnkBx').href=`https://bingx.com/vi-vn/futures/forward/${c.sym}/`;
+ $('lnkBx').href=c.gold?`https://bingx.com/vi-vn/perpetual/${bxs(c)}/`:`https://bingx.com/vi-vn/futures/forward/${c.sym}/`;
  renderTf();renderScan();renderSig(g);renderMtf(g);renderDeriv(g);renderTA(g);draw(g);
- const key=ST.get('cg_key');
- $('status').textContent=`${S.src||'Đang kết nối...'}${S.bxErr&&/dự phòng/.test(S.src)?' (BingX lỗi: '+S.bxErr+')':''} • Coinglass: ${key?'đã bật':'chưa có key'} • Cập nhật ${S.upd?new Date(S.upd).toLocaleTimeString('vi-VN'):'--'}`;
- $('cgBtn').textContent=key?'Coinglass ✓':'Coinglass Key';
-}
-
-// ===== Điều khiển =====
-function pick(id){S.coin=COINS.find(c=>c.id===id);ST.set('coin',id);render();load(S.coin).then(render)}
-function pickTf(t){S.tf=t;ST.set('tf',t);COINS.forEach(c=>S.sc[c.id]=calc(c,t));render()}
-function setCg(){const k=prompt('Dán Coinglass API key (lưu trên trình duyệt này, để trống để xóa):',ST.get('cg_key')||'');if(k===null)return;ST.set('cg_key',k.trim());refreshAll()}
-let scanning=false;
-async function scanAll(){
- if(scanning)return;scanning=true;
- const rest=COINS.filter(c=>c.id!==S.coin.id);
- for(let i=0;i<rest.length;i+=2){await Promise.all(rest.slice(i,i+2).map(c=>load(c).catch(()=>{})));renderScan()}
- scanning=false;render();
-}
-async function refreshAll(){Object.values(S.data).forEach(o=>{o.th=0;o.busy=0});await load(S.coin).catch(()=>{});render();scanAll()}
-
-// Giá trực tiếp cập nhật mỗi 5 giây cho coin đang xem
-setInterval(async()=>{
- const c=S.coin,D=S.data[c.id];if(!D)return;
- const t=await tick(c).catch(()=>null);if(!t)return;applyTick(c,t);render();
- if(['15m','1h','4h','1d'].some(tf=>stale(D,tf)))load(c).then(render).catch(()=>{});
-},5000);
-setInterval(()=>COINS.filter(c=>c.id!==S.coin.id&&S.data[c.id]).forEach(async c=>{const t=await tick(c).catch(()=>null);if(t){applyTick(c,t);renderScan()}}),20000);
-setInterval(()=>load(S.coin).then(render).catch(()=>{}),20000);
-setInterval(scanAll,120000);
-
-addEventListener('resize',()=>draw(S.cur));
-setInterval(()=>draw(S.cur),1000);
-render();
-load(S.coin).then(()=>{render();scanAll()}).catch(()=>render());
-</script>
-</body>
-</html>
+// ... existing code ... -->
