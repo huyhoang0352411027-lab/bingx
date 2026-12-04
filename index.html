@@ -17,7 +17,7 @@ input{background:#0f172a;border:1px solid #334155;border-radius:8px;padding:4px 
 <header class="sticky top-0 z-20 bg-[#060a13]/95 backdrop-blur border-b border-slate-800 px-3 py-2">
  <div class="max-w-5xl mx-auto flex items-center justify-between gap-2 flex-wrap">
   <div>
-   <h1 class="font-extrabold text-sm">BingX × Coinglass — Tín Hiệu Futures <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 mono">v6.2</span></h1>
+   <h1 class="font-extrabold text-sm">BingX × Coinglass — Tín Hiệu Futures <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 mono">v6.3</span></h1>
    <p id="status" class="text-[11px] text-slate-400">Đang tải dữ liệu...</p>
   </div>
   <div class="flex gap-1.5 text-xs font-semibold">
@@ -62,9 +62,9 @@ const COINS=[
  {id:'SUI',sym:'SUIUSDT',dec:4},{id:'AVAX',sym:'AVAXUSDT',dec:3},{id:'LINK',sym:'LINKUSDT',dec:3},
  {id:'PEPE',sym:'1000PEPEUSDT',dec:6}
 ];
-const TFS=['15m','1h','4h','1w','1M'];
-const FR={'15m':['4h','1h','15m'],'1h':['4h','1h','15m'],'4h':['4h','1h','15m'],'1w':['1M','1w','4h'],'1M':['1M','1w','4h']};
-const ALLF=['1M','1w','4h','1h','15m'];
+const TFS=['15m','1h','4h','1d','1w','1M'];
+const FR={'15m':['4h','1h','15m'],'1h':['4h','1h','15m'],'4h':['4h','1h','15m'],'1d':['1w','1d','4h'],'1w':['1M','1w','1d'],'1M':['1M','1w','1d']};
+const ALLF=['1M','1w','1d','4h','1h','15m'];
 const BX='https://open-api.bingx.com/openApi/swap/';
 const CG='https://open-api-v4.coinglass.com/api/futures/';
 const ST={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
@@ -132,18 +132,24 @@ async function derivs(c){
  }
  return o;
 }
+const IVMS={'15m':9e5,'1h':36e5,'4h':144e5,'1d':864e5,'1w':6048e5};
+function candleEnd(tf,t){if(IVMS[tf])return t+IVMS[tf];const d=new Date(t);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1)}
+const stale=(o,tf)=>{const a=o.k[tf];return !a||!a.length||Date.now()>candleEnd(tf,a.at(-1).t)+3000};
+function touch(o,t){o.tk=t;for(const [tf,a] of Object.entries(o.k)){const l=a.at(-1);if(!l||Date.now()>candleEnd(tf,l.t))continue;l.c=t.price;if(t.price>l.h)l.h=t.price;if(t.price<l.l)l.l=t.price}}
+function applyTick(c,t){const o=S.data[c.id];if(!o||!t)return;touch(o,t);o.t=Date.now();S.sc[c.id]=calc(c,S.tf)}
 async function load(c){
  const o=S.data[c.id]=S.data[c.id]||{k:{}};
  if(o.busy&&Date.now()-o.busy<15000)return;o.busy=Date.now();
  try{
   const g=(iv,n)=>kl(c,iv,n).catch(()=>null);
-  const slow=!o.th||Date.now()-o.th>18e5||!o.k['1w']||!o.k['1M'];   // nến tuần/tháng ít đổi: tải lại mỗi 30 phút
-  const [k15,k1h,k4h,tk,dv,kw,km]=await Promise.all([g('15m'),g('1h'),g('4h'),tick(c).catch(()=>null),derivs(c).catch(()=>null),slow?g('1w',120):null,slow?g('1M',60):null]);
+  // nến ngày/tuần/tháng: tải lại mỗi 30 phút hoặc ngay khi nến cũ đã đóng
+  const slow=!o.th||Date.now()-o.th>18e5||['1d','1w','1M'].some(t=>stale(o,t));
+  const [k15,k1h,k4h,tk,dv,kd,kw,km]=await Promise.all([g('15m'),g('1h'),g('4h'),tick(c).catch(()=>null),derivs(c).catch(()=>null),slow?g('1d',200):null,slow?g('1w',120):null,slow?g('1M',60):null]);
   if(k15)o.k['15m']=k15;if(k1h)o.k['1h']=k1h;if(k4h)o.k['4h']=k4h;
-  if(kw)o.k['1w']=kw;if(km)o.k['1M']=km;if(slow&&(kw||km))o.th=Date.now();
-  if(tk)o.tk=tk;if(dv)o.dv=dv;
+  if(kd)o.k['1d']=kd;if(kw)o.k['1w']=kw;if(km)o.k['1M']=km;if(slow&&(kd||kw||km))o.th=Date.now();
+  if(dv)o.dv=dv;if(tk)touch(o,tk);   // mọi khung dùng chung một giá ticker
  }finally{o.busy=0}
- S.upd=Date.now();S.sc[c.id]=calc(c,S.tf);
+ S.upd=o.t=Date.now();S.sc[c.id]=calc(c,S.tf);
 }
 
 // ===== Chỉ báo =====
@@ -176,11 +182,11 @@ function calc(c,tf){
  const FS=FR[tf],tr={},rs={};
  for(const t of ALLF){const a=D.k[t];if(!a||a.length<12){tr[t]=0;rs[t]=50;continue}const q=a.slice(0,-1).map(x=>x.c),x1=ema(q,20).at(-1),x2=ema(q,50).at(-1),l=q.at(-1);
   tr[t]=l>x1&&x1>x2?1:l<x1&&x1<x2?-1:0;rs[t]=rsiS(q).at(-1)}
- const hi=tf==='1w'||tf==='1M',cc=D.k[tf].slice(0,-1);if(cc.length<(tf==='1M'?20:hi?40:60))return null;
+ const hi=tf==='1w'||tf==='1M',dly=tf==='1d',cc=D.k[tf].slice(0,-1);if(cc.length<(tf==='1M'?20:hi?40:60))return null;
  const cl=cc.map(x=>x.c),e20=ema(cl,20),e50=ema(cl,50),at=atr(cc),rsA=rsiS(cl),r=rsA.at(-1),dv=div(cc,rsA);
- let vwv;if(hi){let pv=0,vv=0;cc.slice(-20).forEach(k=>{const v=k.v||1;pv+=(k.h+k.l+k.c)/3*v;vv+=v});vwv=pv/vv}else vwv=vwap(cc).at(-1);
+ let vwv;if(hi||dly){let pv=0,vv=0;cc.slice(-20).forEach(k=>{const v=k.v||1;pv+=(k.h+k.l+k.c)/3*v;vv+=v});vwv=pv/vv}else vwv=vwap(cc).at(-1);
  const dd=D.dv||{},P=D.tk?D.tk.price:D.k[tf].at(-1).c,fr=D.tk?D.tk.fr:null;
- let s=tr[FS[0]]*25+tr[FS[1]]*20+tr[FS[2]]*8+(hi?0:tr['1w']*6);const n=[];
+ let s=tr[FS[0]]*25+tr[FS[1]]*20+tr[FS[2]]*8+(hi||dly?0:tr['1w']*6+tr['1d']*8);const n=[];
  const last=cc.at(-1),look=cc.slice(-17,-1);
  if(last.c>Math.max(...look.map(x=>x.h))){s+=12;n.push('phá đỉnh')}else if(last.c<Math.min(...look.map(x=>x.l))){s-=12;n.push('thủng đáy')}
  if(dv>0){s+=10;n.push('phân kỳ RSI tăng')}if(dv<0){s-=10;n.push('phân kỳ RSI giảm')}
@@ -214,7 +220,7 @@ function calc(c,tf){
   const C=[[g.e20,1,'EMA20'],[g.vw,1,'VWAP'],[g.e50,1.5,'EMA50'],[e200,1,'EMA200'],[fb(.5),1,'Fib 0.5'],[fb(.618),2,'Fib 0.618'],[fb(.786),2,'Fib 0.786']];
   (dir>0?Ls:Hs).filter(x=>dir>0?x.p<P:x.p>P).slice(-3).forEach(x=>C.push([x.p,2,dir>0?'đáy swing':'đỉnh swing']));
   (dir>0?Hs:Ls).filter(x=>dir>0?x.p<P:x.p>P).slice(-2).forEach(x=>C.push([x.p,2.5,'S/R đảo vai trò']));
-  const HT=[];if(!hi)[[D.k['1w'],'tuần'],[D.k['1M'],'tháng']].forEach(([a,nm])=>{if(a&&a.length>2){const p=a.at(-2);C.push([a.at(-1).o,1.5,'mở '+nm],[dir>0?p.l:p.h,2,(dir>0?'đáy ':'đỉnh ')+nm+' trước']);HT.push(dir>0?p.h:p.l)}});
+  const HT=[];if(!hi)[...(dly?[]:[[D.k['1d'],'ngày']]),[D.k['1w'],'tuần'],[D.k['1M'],'tháng']].forEach(([a,nm])=>{if(a&&a.length>2){const p=a.at(-2);C.push([a.at(-1).o,1.5,'mở '+nm],[dir>0?p.l:p.h,2,(dir>0?'đáy ':'đỉnh ')+nm+' trước']);HT.push(dir>0?p.h:p.l)}});
   const w=dir>0?dd.bw:dd.aw;if(w)C.push([w.p,2,'tường thanh khoản']);
   for(let i=Math.max(1,cc.length-40);i<cc.length-2;i++){const a=cc[i],b=cc[i+1],z=cc[i-1];
    if(dir>0&&a.c<a.o&&b.c>a.h)C.push([(a.o+a.l)/2,2.5,'Order Block']);
@@ -225,7 +231,7 @@ function calc(c,tf){
   F.forEach(x=>{const z=Z.at(-1);if(z&&x[0]-z.hi<=.35*at){z.items.push(x);z.hi=x[0]}else Z.push({items:[x],hi:x[0]})});
   Z.forEach(z=>{z.w=z.items.reduce((a,x)=>a+x[1],0);z.p=z.items.reduce((a,x)=>a+x[0]*x[1],0)/z.w;z.tags=[...new Set(z.items.map(x=>x[2]))];z.d=dir*(P-z.p)/at});
   const rank=z=>z.w-z.d*.8,z1=Z.filter(z=>z.w>=2&&z.d<=2&&z.d*at<=P*.15).sort((a,b)=>rank(b)-rank(a))[0];
-  let e1=z1?z1.p:(dir>0?Math.min(P,(g.e20+g.vw)/2):Math.max(P,(g.e20+g.vw)/2));
+  let e1=z1?z1.p:(()=>{const b=(g.e20+g.vw)/2,lim=Math.min(1.5*at,P*.1);return dir>0?Math.max(P-lim,Math.min(P,b)):Math.min(P+lim,Math.max(P,b))})();
   e1=dir>0?Math.min(e1,P):Math.max(e1,P);
   const z2=Z.filter(z=>z!==z1&&z.w>=2&&dir*(e1-z.p)>=.4*at).sort((a,b)=>rank(b)-rank(a))[0];
   const e2=z2?z2.p:e1-dir*Math.min(.8*at,P*.08);
@@ -266,7 +272,7 @@ function renderScan(){
    <div class="text-[10px] font-bold ${l[1]}">${l[0]}</div></button>`}).join('');
 }
 function renderTf(){
- $('tfSel').innerHTML=TFS.map(t=>`<button onclick="pickTf('${t}')" class="px-2.5 py-1 rounded-lg text-[11px] mono font-extrabold ${t===S.tf?'bg-sky-500 text-slate-950':'text-slate-400'}">${t.toUpperCase()}</button>`).join('');
+ $('tfSel').innerHTML=TFS.map(t=>`<button onclick="pickTf('${t}')" class="px-2 py-1 rounded-lg text-[11px] mono font-extrabold ${t===S.tf?'bg-sky-500 text-slate-950':'text-slate-400'}">${t.toUpperCase()}</button>`).join('');
 }
 function box(t,v,cls,sub){return `<div class="box"><div class="text-[10px] text-slate-400 font-bold uppercase">${t}</div><div class="mono font-black text-sm mt-0.5 ${cls||''}">${v}</div>${sub?`<div class="text-[10px] text-slate-500 mt-0.5 leading-snug">${sub}</div>`:''}</div>`}
 function renderSig(g){
@@ -274,7 +280,7 @@ function renderSig(g){
  if(!g){const D=S.data[S.coin.id];el.innerHTML=D&&D.k[S.tf]&&D.k[S.tf].length?'Khung '+S.tf.toUpperCase()+' của '+S.coin.id+' chưa đủ số nến để phân tích. Hãy chọn khung nhỏ hơn.':'Đang tải dữ liệu nến từ BingX... (nếu quá lâu: mạng đang chặn API sàn, hãy mở bằng trình duyệt ngoài rồi bấm Làm mới)';return}
  const c=g.c,d=c.dec,[t,cl,bg]=g.bad?['SL/TP KHÔNG HỢP LỆ Ở KHUNG NÀY','text-slate-300','']:lab(g.score),f=v=>fp(v,d);
  let h=`<div class="flex items-start justify-between gap-2"><div>
-  <div class="text-[10px] text-slate-400 font-bold">${c.id}/USDT • KHUNG ${g.tf.toUpperCase()} • GIÁ ${f(g.price)}</div>
+  <div class="text-[10px] text-slate-400 font-bold">${c.id}/USDT • KHUNG ${g.tf.toUpperCase()} • GIÁ ${f(g.price)} • cập nhật ${Math.max(0,Math.round((Date.now()-(S.data[c.id].t||Date.now()))/1000))}s trước</div>
   <div class="text-xl font-black ${cl}">${t}</div></div>
   <div class="text-right"><div class="text-3xl font-black mono ${cl}">${g.score>0?'+':''}${g.score}</div><div class="text-[10px] text-slate-400">Điểm −100…+100</div></div></div>
   <div class="relative h-2 bg-slate-800 rounded-full mt-2 overflow-hidden"><div class="absolute inset-y-0 left-1/2 w-px bg-slate-500"></div>
@@ -306,7 +312,7 @@ function renderMtf(g){
  const T=v=>v>0?['TĂNG','text-emerald-400']:v<0?['GIẢM','text-rose-400']:['NGANG','text-amber-400'],F=FR[g.tf],U=x=>x.toUpperCase();
  const cons=g.tr[F[0]]&&g.tr[F[0]]===g.tr[F[1]]?(g.tr[F[0]]>0?'ĐỒNG THUẬN TĂNG ':'ĐỒNG THUẬN GIẢM ')+U(F[0])+'+'+U(F[1]):'PHÂN HÓA / CHỜ';
  el.innerHTML=`<div class="flex justify-between items-center mb-2"><span class="text-[11px] font-bold text-slate-400 uppercase">Xu hướng & RSI đa khung</span><span class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-800">${cons}</span></div>
- <div class="grid grid-cols-5 gap-1.5 text-center">${ALLF.map(t=>{const x=T(g.tr[t]);return `<div class="box !px-1 ${F.includes(t)?'ring-1 ring-sky-500/50':''}"><div class="text-[10px] text-slate-400 font-bold">${U(t)}</div><div class="text-[11px] font-extrabold ${x[1]}">${x[0]}</div><div class="mono text-[10px] text-slate-400">${g.rs[t].toFixed(0)}</div></div>`}).join('')}</div>`;
+ <div class="grid grid-cols-6 gap-1 text-center">${ALLF.map(t=>{const x=T(g.tr[t]);return `<div class="box !px-1 ${F.includes(t)?'ring-1 ring-sky-500/50':''}"><div class="text-[10px] text-slate-400 font-bold">${U(t)}</div><div class="text-[11px] font-extrabold ${x[1]}">${x[0]}</div><div class="mono text-[10px] text-slate-400">${g.rs[t].toFixed(0)}</div></div>`}).join('')}</div>`;
 }
 function renderDeriv(g){
  const el=$('derivBox'),D=S.data[S.coin.id];if(!D){el.innerHTML='';return}
@@ -346,7 +352,7 @@ function draw(g){
  if(g){dash(g.sup,'#10b981','HT',.5);dash(g.res,'#ef4444','KC',.5)}
  lv.forEach(([p,col,t])=>dash(p,col,t));
  // Đường giá hiện tại + nhãn giá + đếm ngược đóng nến
- const iv={'15m':9e5,'1h':36e5,'4h':144e5,'1w':6048e5}[S.tf],dt=new Date(cur.t),end=iv?cur.t+iv:Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth()+1,1);
+ const end=candleEnd(S.tf,cur.t);
  const rem=Math.max(0,end-Date.now()),dd=Math.floor(rem/864e5),hh=Math.floor(rem%864e5/36e5),mm=Math.floor(rem%36e5/6e4),ss=Math.floor(rem%6e4/1e3),z=n=>String(n).padStart(2,'0');
  const cd=dd?`${dd}n ${hh}g`:`${z(hh)}:${z(mm)}:${z(ss)}`,y=Y(P);
  x.save();x.setLineDash([2,3]);x.strokeStyle=pcol;x.lineWidth=1;x.beginPath();x.moveTo(pl,y);x.lineTo(W-pr,y);x.stroke();x.restore();
@@ -379,15 +385,15 @@ async function scanAll(){
  for(let i=0;i<rest.length;i+=2){await Promise.all(rest.slice(i,i+2).map(c=>load(c).catch(()=>{})));renderScan()}
  scanning=false;render();
 }
-async function refreshAll(){await load(S.coin).catch(()=>{});render();scanAll()}
+async function refreshAll(){Object.values(S.data).forEach(o=>{o.th=0;o.busy=0});await load(S.coin).catch(()=>{});render();scanAll()}
 
 // Giá trực tiếp cập nhật mỗi 5 giây cho coin đang xem
 setInterval(async()=>{
  const c=S.coin,D=S.data[c.id];if(!D)return;
- const t=await tick(c).catch(()=>null);if(!t)return;D.tk=t;
- Object.values(D.k).forEach(a=>{const l=a.at(-1);l.c=t.price;if(t.price>l.h)l.h=t.price;if(t.price<l.l)l.l=t.price});
- render();
+ const t=await tick(c).catch(()=>null);if(!t)return;applyTick(c,t);render();
+ if(['15m','1h','4h','1d'].some(tf=>stale(D,tf)))load(c).then(render).catch(()=>{});
 },5000);
+setInterval(()=>COINS.filter(c=>c.id!==S.coin.id&&S.data[c.id]).forEach(async c=>{const t=await tick(c).catch(()=>null);if(t){applyTick(c,t);renderScan()}}),20000);
 setInterval(()=>load(S.coin).then(render).catch(()=>{}),20000);
 setInterval(scanAll,120000);
 
