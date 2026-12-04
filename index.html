@@ -17,7 +17,7 @@ input{background:#0f172a;border:1px solid #334155;border-radius:8px;padding:4px 
 <header class="sticky top-0 z-20 bg-[#060a13]/95 backdrop-blur border-b border-slate-800 px-3 py-2">
  <div class="max-w-5xl mx-auto flex items-center justify-between gap-2 flex-wrap">
   <div>
-   <h1 class="font-extrabold text-sm">BingX × Coinglass — Tín Hiệu Futures <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 mono">v6.3</span></h1>
+   <h1 class="font-extrabold text-sm">BingX × Coinglass — Tín Hiệu Futures <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 mono">v6.6</span></h1>
    <p id="status" class="text-[11px] text-slate-400">Đang tải dữ liệu...</p>
   </div>
   <div class="flex gap-1.5 text-xs font-semibold">
@@ -51,7 +51,7 @@ input{background:#0f172a;border:1px solid #334155;border-radius:8px;padding:4px 
  <section id="mtfBox" class="card p-3.5"></section>
  <section id="derivBox" class="card p-3.5 text-xs"></section>
 
- <p class="text-[10px] text-slate-500 px-1 leading-relaxed">Tín hiệu được tính tự động từ xu hướng EMA, RSI, hành động giá, sổ lệnh, dòng tiền taker, funding, OI, Long/Short và thanh lý. Chỉ mang tính tham khảo, không phải lời khuyên đầu tư. Futures dùng đòn bẩy có rủi ro mất toàn bộ vốn ký quỹ.</p>
+ <p class="text-[10px] text-slate-500 px-1 leading-relaxed">Tín hiệu được tính tự động từ xu hướng EMA, RSI, hành động giá, sổ lệnh, dòng tiền taker, funding, OI, Long/Short và thanh lý. Chỉ mang tính tham khảo, không phải lời khuyên đầu tư và không có bộ chỉ báo nào đảm bảo thắng: luôn đặt SL ngay khi vào lệnh. Futures dùng đòn bẩy có rủi ro mất toàn bộ vốn ký quỹ.</p>
 </main>
 
 <script>
@@ -82,7 +82,7 @@ async function bx(p){const j=await jf(BX+p);if(!j||(j.code!==undefined&&+j.code!
 
 async function kl(c,iv,n=200){
  try{const d=await bx(`v3/quote/klines?symbol=${bxs(c)}&interval=${iv}&limit=${n}`);
-  if(Array.isArray(d)&&d.length){S.src='BingX Futures';return d.map(k=>({t:+k.time,o:+k.open,h:+k.high,l:+k.low,c:+k.close,v:+k.volume})).sort((a,b)=>a.t-b.t)}}catch(e){}
+  if(Array.isArray(d)&&d.length){S.src='BingX Futures';S.bxErr='';return d.map(k=>({t:+k.time,o:+k.open,h:+k.high,l:+k.low,c:+k.close,v:+k.volume})).sort((a,b)=>a.t-b.t)}S.bxErr='BingX trả dữ liệu rỗng'}catch(e){S.bxErr=(e&&e.message)||(e?String(e):'HTTP/mã lỗi')}
  const d=await jf(`https://fapi.binance.com/fapi/v1/klines?symbol=${c.sym}&interval=${iv}&limit=${n}`);
  S.src='Binance Futures (dự phòng)';
  return d.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5]}));
@@ -101,7 +101,7 @@ async function derivs(c){
    const sd=a=>{let b=null,u=0;(a||[]).forEach(([p,q])=>{p=+p;q=+q;if(Math.abs(p-px)/px>.01)return;const v=p*q;u+=v;if(!b||v>b.u)b={p,u:v}});return{b,u}};
    const B=sd(d.bids),A=sd(d.asks),t=A.u+B.u;o.bw=B.b;o.aw=A.b;o.imb=t?(B.u-A.u)/t:0;o.src.push('BingX depth')}}catch(e){}
  try{const tr=await bx(`v2/quote/trades?symbol=${bxs(c)}&limit=500`);
-  if(Array.isArray(tr)&&tr.length>20){let b=0,s=0;
+  if(Array.isArray(tr)&&tr.length>20&&tr.some(x=>x.isBuyerMaker!==undefined)){let b=0,s=0;
    tr.forEach(x=>{const v=+x.quoteQty||(+x.price*+x.qty)||0;(x.isBuyerMaker===true||x.isBuyerMaker==='true')?s+=v:b+=v});
    if(b+s>0){o.flow=(b-s)/(b+s);o.src.push('BingX taker')}}}catch(e){}
  try{const r=one(await bx(`v2/quote/openInterest?symbol=${bxs(c)}`));const v=r?+r.openInterest:0;
@@ -196,14 +196,14 @@ function calc(c,tf){
   if(h1>h0&&l1>l0){st=1;stTxt='Đỉnh cao dần + đáy cao dần (HH-HL)'}else if(h1<h0&&l1<l0){st=-1;stTxt='Đỉnh thấp dần + đáy thấp dần (LH-LL)'}else stTxt='Đi ngang / đang chuyển pha';
   if(st<0&&last.c>h1){s+=8;n.push('CHoCH tăng (phá đỉnh LH)')}if(st>0&&last.c<l1){s-=8;n.push('CHoCH giảm (thủng đáy HL)')}}
  s+=st*14;if(st)n.push(st>0?'cấu trúc HH-HL':'cấu trúc LH-LL');
- const e200=ema(cl,200).at(-1);s+=last.c>e200?4:-4;
+ const e200=cl.length>=150?ema(cl,200).at(-1):null;if(e200)s+=last.c>e200?4:-4;
  const vr=last.v/(cc.slice(-21,-1).reduce((a,x)=>a+x.v,0)/20||1);
  if(vr>1.5&&last.c!==last.o){const vd=last.c>last.o?1:-1;s+=vd*5;n.push('volume xác nhận '+(vd>0?'mua':'bán'))}
  if(s>0&&r>70){s-=12;n.push('RSI quá mua')}if(s<0&&r<30){s+=12;n.push('RSI quá bán')}
  const dir0=Math.sign(s);
  if(fr!=null&&!isNaN(fr)){if(fr>.0005){s-=8;n.push('funding cao (đông Long)')}else if(fr<-.0005){s+=8;n.push('funding âm (đông Short)')}}
- if(dd.imb!=null)s+=Math.round(dd.imb*8);
- if(dd.flow!=null){s+=Math.round(dd.flow*6);if(Math.abs(dd.flow)>.2)n.push(dd.flow>0?'taker mua áp đảo':'taker bán áp đảo')}
+ if(dd.imb!=null)s+=Math.round(dd.imb*5);
+ if(dd.flow!=null){s+=Math.round(dd.flow*4);if(Math.abs(dd.flow)>.2)n.push(dd.flow>0?'taker mua áp đảo':'taker bán áp đảo')}
  if(dd.oi!=null&&dir0){if(dd.oi>.01){s+=dir0*6;n.push('OI tăng xác nhận')}else if(dd.oi<-.01){s-=dir0*6;n.push('OI giảm (đà yếu)')}}
  if(dd.ls){if(dd.ls>1.8){s-=6;n.push('L/S lệch Long')}else if(dd.ls<.7){s+=6;n.push('L/S lệch Short')}}
  if(dd.lL!=null&&dd.lL>5e6&&dd.lL>dd.lS*3){s+=5;n.push('vừa quét thanh lý Long')}
@@ -240,7 +240,7 @@ function calc(c,tf){
   let sl=dir>0?Math.min(sw2?sw2.p:sL,e2-.6*at)-.3*at:Math.max(sw2?sw2.p:sH,e2+.6*at)+.3*at;
   const cap=Math.min(2.5*at,e2*.2);sl=dir>0?Math.max(sl,e2-cap):Math.min(sl,e2+cap);
   // TP đặt tại cản cấu trúc gần nhất đạt R:R hợp lý
-  const avg=(e1+e2)/2,rk=Math.abs(avg-sl),R=x=>dir*(x-avg)/rk;
+  const avg=e1,rk=Math.abs(avg-sl),R=x=>dir*(x-avg)/rk;
   const tgt=[...(dir>0?Hs:Ls).map(x=>x.p),...HT,dir>0?sH:sL,dir>0?dd.aw&&dd.aw.p:dd.bw&&dd.bw.p].filter(x=>x&&dir*(x-avg)>0).sort((a,b)=>dir*(a-b));
   const cp=p=>dir>0?p:Math.max(p,avg*.1),a1=tgt.find(x=>R(x)>=1.3&&R(x)<=3),tp1=a1||cp(avg+dir*rk*1.5);
   const a2=tgt.find(x=>R(x)>=Math.max(2.2,R(tp1)+.5)&&R(x)<=5),tp2=a2||cp(avg+dir*rk*Math.max(2.5,R(tp1)+.8));
@@ -248,8 +248,18 @@ function calc(c,tf){
    t1:z1?z1.tags:['EMA20/VWAP'],t2:z2?z2.tags:['dự phòng −0.8 ATR'],w1:z1?z1.w:0,w2:z2?z2.w:0,
    d1:Math.abs(P-e1)/P*100,near:Math.abs(P-e1)<.25*at});
   g.grade=g.w1>=5?'A':g.w1>=3.5?'B':'C';
-  g.lev=Math.max(1,Math.min(20,Math.floor(50/g.slPct)));
+  g.lev=Math.max(1,Math.min(10,Math.floor(30/g.slPct)));
   if(![g.e1,g.e2,g.sl,g.tp1,g.tp2].every(v=>v>0&&isFinite(v))||dir*(g.tp2-g.tp1)<=0||dir*(g.tp1-g.avg)<=0||dir*(g.avg-g.sl)<=0){g.bad=1;g.dir=0}
+ }
+ g.status='none';
+ if(g.dir){
+  const ct=tr[FS[0]]===-g.dir||(!hi&&!dly&&tr['1d']===-g.dir);
+  const ext=Math.sign(P-g.e20)===g.dir&&Math.abs(P-g.e20)/at>2.5;
+  const nr=!hi&&!dly&&D.tk,lo24=nr?D.tk.lo:0,hi24=nr?D.tk.hi:0;
+  const exh=(g.dir<0&&(r<32||(lo24>0&&P-lo24<.8*at)))||(g.dir>0&&(r>68||(hi24>0&&hi24-P<.8*at)));
+  if(ct)n.push('⚠ ngược xu hướng khung lớn');if(ext)n.push('giá đã chạy xa EMA20, không đuổi lệnh');
+  if(exh){g.exh=1;n.push(g.dir<0?'⚠ quá bán / sát đáy 24H: không bán đuổi':'⚠ quá mua / sát đỉnh 24H: không mua đuổi')}
+  g.status=ct?'ct':(Math.abs(score)>=45&&g.grade!=='C'&&!ext&&!exh&&g.near)?'enter':'wait';
  }
  return g;
 }
@@ -259,13 +269,22 @@ const lab=s=>s>=45?['VÀO LỆNH LONG','text-emerald-400','bg-emerald-500/15 bor
  :s<=-30?['THIÊN SHORT – CHỜ LIMIT','text-rose-300','bg-rose-500/10 border-rose-500/30']
  :['ĐỨNG NGOÀI','text-slate-300','bg-slate-800/60 border-slate-700'];
 
+function lab2(g){const up=g.score>0,L=up?'LONG':'SHORT',
+ G=up?['text-emerald-400','bg-emerald-500/15 border-emerald-500/40']:['text-rose-400','bg-rose-500/15 border-rose-500/40'],
+ W=up?['text-emerald-300','bg-emerald-500/10 border-emerald-500/30']:['text-rose-300','bg-rose-500/10 border-rose-500/30'];
+ if(g.bad)return['SL/TP KHÔNG HỢP LỆ','text-slate-300','bg-slate-900 border-slate-800'];
+ if(g.status==='enter')return['VÀO LỆNH '+L,G[0],G[1]];
+ if(g.status==='wait')return['CHỜ GIÁ VỀ VÙNG '+L,W[0],W[1]];
+ if(g.status==='ct')return['NGƯỢC XU HƯỚNG – BỎ QUA','text-amber-300','bg-amber-500/10 border-amber-500/30'];
+ return['ĐỨNG NGOÀI','text-slate-300','bg-slate-800/60 border-slate-700']}
+
 // ===== Hiển thị =====
 function renderScan(){
- const tp=COINS.map(c=>S.sc[c.id]).filter(g=>g&&!g.bad&&Math.abs(g.score)>=45).sort((a,b)=>Math.abs(b.score)-Math.abs(a.score));
- $('top').innerHTML=tp.length?'Tín hiệu mạnh: '+tp.map(g=>`<b class="${g.score>0?'text-emerald-400':'text-rose-400'}">${g.c.id} ${g.score>0?'LONG':'SHORT'} ${g.score}</b>`).join(' • '):'Chưa có coin nào đạt ngưỡng vào lệnh (|điểm| ≥ 45).';
+ const tp=COINS.map(c=>S.sc[c.id]).filter(g=>g&&g.status==='enter').sort((a,b)=>Math.abs(b.score)-Math.abs(a.score));
+ $('top').innerHTML=tp.length?'Đang ở vùng vào lệnh: '+tp.map(g=>`<b class="${g.score>0?'text-emerald-400':'text-rose-400'}">${g.c.id} ${g.score>0?'LONG':'SHORT'} ${g.score}</b>`).join(' • '):'Chưa có coin nào đang ở vùng vào lệnh. Các coin “CHỜ GIÁ VỀ VÙNG” chỉ nên đặt Limit.';
  $('scan').innerHTML=COINS.map(c=>{
   const D=S.data[c.id],g=S.sc[c.id],act=c.id===S.coin.id;
-  const l=g?(g.bad?['CHƯA CÓ KẾ HOẠCH','text-slate-400','bg-slate-900 border-slate-800']:lab(g.score)):['Đang tải...','text-slate-500','bg-slate-900 border-slate-800'];
+  const l=g?lab2(g):['Đang tải...','text-slate-500','bg-slate-900 border-slate-800'];
   return `<button onclick="pick('${c.id}')" class="text-left rounded-xl border p-2 ${l[2]} ${act?'ring-2 ring-amber-400':''}">
    <div class="flex justify-between text-xs font-extrabold"><span>${c.id}</span><span class="mono ${l[1]}">${g?(g.score>0?'+':'')+g.score:'--'}</span></div>
    <div class="mono text-[11px] text-slate-300">${D&&D.tk?fp(D.tk.price,c.dec):'--'}</div>
@@ -278,20 +297,20 @@ function box(t,v,cls,sub){return `<div class="box"><div class="text-[10px] text-
 function renderSig(g){
  const el=$('sigBox');
  if(!g){const D=S.data[S.coin.id];el.innerHTML=D&&D.k[S.tf]&&D.k[S.tf].length?'Khung '+S.tf.toUpperCase()+' của '+S.coin.id+' chưa đủ số nến để phân tích. Hãy chọn khung nhỏ hơn.':'Đang tải dữ liệu nến từ BingX... (nếu quá lâu: mạng đang chặn API sàn, hãy mở bằng trình duyệt ngoài rồi bấm Làm mới)';return}
- const c=g.c,d=c.dec,[t,cl,bg]=g.bad?['SL/TP KHÔNG HỢP LỆ Ở KHUNG NÀY','text-slate-300','']:lab(g.score),f=v=>fp(v,d);
+ const c=g.c,d=c.dec,[t,cl,bg]=lab2(g),f=v=>fp(v,d);
  let h=`<div class="flex items-start justify-between gap-2"><div>
-  <div class="text-[10px] text-slate-400 font-bold">${c.id}/USDT • KHUNG ${g.tf.toUpperCase()} • GIÁ ${f(g.price)} • cập nhật ${Math.max(0,Math.round((Date.now()-(S.data[c.id].t||Date.now()))/1000))}s trước</div>
+  <div class="text-[10px] text-slate-400 font-bold">${c.id}/USDT • KHUNG ${g.tf.toUpperCase()} • GIÁ ${f(g.price)} • cập nhật ${Math.max(0,Math.round((Date.now()-(S.data[c.id].t||Date.now()))/1000))}s trước${/dự phòng/.test(S.src)?' • ⚠ giá Binance, có thể lệch BingX':''}</div>
   <div class="text-xl font-black ${cl}">${t}</div></div>
   <div class="text-right"><div class="text-3xl font-black mono ${cl}">${g.score>0?'+':''}${g.score}</div><div class="text-[10px] text-slate-400">Điểm −100…+100</div></div></div>
   <div class="relative h-2 bg-slate-800 rounded-full mt-2 overflow-hidden"><div class="absolute inset-y-0 left-1/2 w-px bg-slate-500"></div>
    <div class="absolute inset-y-0 ${g.score>=0?'left-1/2 bg-emerald-500':'right-1/2 bg-rose-500'}" style="width:${Math.abs(g.score)/2}%"></div></div>
   <div class="flex flex-wrap gap-1 mt-2">${g.notes.map(x=>`<span class="px-2 py-0.5 rounded-full bg-slate-800 text-[10px] text-slate-300">${x}</span>`).join('')||'<span class="text-[11px] text-slate-500">Chưa có yếu tố đồng thuận</span>'}</div>`;
  if(g.dir){
-  h+=`<div class="mt-3 text-xs ${cl} font-bold">${g.dir>0?'LONG':'SHORT'} • ${Math.abs(g.score)>=45&&g.grade!=='C'?'Đủ điều kiện: đặt cả 2 lệnh Limit, chia vốn 50/50':'Chỉ kê Limit chờ giá về vùng, chưa vào thị trường (điểm vào chưa đủ hội tụ hoặc điểm tín hiệu chưa đủ mạnh)'}</div>
+  h+=`<div class="mt-3 text-xs ${cl} font-bold">${{enter:'Giá đang ở vùng Limit 1: có thể vào Limit 1, Limit 2 chia 50/50. Chốt 50% tại TP1 rồi dời SL về giá vào.',wait:g.exh?'Giá đã quá bán/quá mua hoặc sát đáy–đỉnh 24H: không đuổi lệnh, chỉ đặt Limit chờ hồi về vùng.':'Chưa vào thị trường. Chỉ đặt Limit chờ giá hồi về vùng hội tụ (giá chưa tới vùng, hoặc điểm/hạng chưa đủ).',ct:'Ngược xu hướng khung lớn: không khuyến nghị vào lệnh, kế hoạch dưới đây chỉ để tham khảo.'}[g.status]||''}</div>
   <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-2">
    ${box('Limit 1',f(g.e1),'text-sky-300',g.t1.join(' + '))}${box('Limit 2',f(g.e2),'text-indigo-300',g.t2.join(' + '))}${box('Cắt lỗ',f(g.sl),'text-rose-300','sau swing vô hiệu + ATR')}
    ${box('Chốt lời 1',f(g.tp1),'text-emerald-300','R:R 1:'+g.rr1.toFixed(1)+(g.s1?' • cản cấu trúc':''))}${box('Chốt lời 2',f(g.tp2),'text-emerald-300','R:R 1:'+g.rr2.toFixed(1)+(g.s2?' • cản cấu trúc':''))}</div>
-  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">${box('Chất lượng điểm vào','Hạng '+g.grade,g.grade==='A'?'text-emerald-300':g.grade==='B'?'text-amber-300':'text-slate-400','hội tụ '+g.w1.toFixed(1)+' điểm')}${box('Khoảng SL',g.slPct.toFixed(2)+'%',g.slPct>15?'text-amber-300':'',g.slPct>15?'SL rộng, chỉ nên dùng đòn bẩy rất thấp':'')}${box('Đòn bẩy gợi ý','x'+g.lev,'text-amber-300')}${box('RSI(14)',g.rsi.toFixed(1))}</div>
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">${box('Chất lượng điểm vào','Hạng '+g.grade,g.grade==='A'?'text-emerald-300':g.grade==='B'?'text-amber-300':'text-slate-400','hội tụ '+g.w1.toFixed(1)+' điểm')}${box('SL từ Limit 1',g.slPct.toFixed(2)+'%',g.slPct>15?'text-amber-300':'',g.slPct>15?'SL rộng, chỉ nên dùng đòn bẩy rất thấp':'')}${box('Đòn bẩy gợi ý','x'+g.lev,'text-amber-300')}${box('RSI(14)',g.rsi.toFixed(1))}</div>
   <p class="text-[11px] mt-2 ${g.near?'text-amber-300':'text-slate-400'}">${g.near?'Giá đang sát vùng Limit 1 – lệnh có thể khớp ngay.':'Limit 1 cách giá '+g.d1.toFixed(2)+'%, chờ giá hồi về vùng hội tụ.'}</p>`;
  }else{
   h+=`<p class="text-xs text-slate-400 mt-3">${g.bad?'Biến động khung này quá lớn nên vùng SL/TP tính ra không hợp lệ. Hãy dùng khung nhỏ hơn để vào lệnh.':'Chưa đủ đồng thuận để vào lệnh (cần |điểm| ≥ 30).'} Theo dõi biên 24 nến: hỗ trợ <b class="mono text-emerald-300">${f(g.sL)}</b> • kháng cự <b class="mono text-rose-300">${f(g.sH)}</b>.</p>`;
@@ -304,7 +323,7 @@ function renderTA(g){
  <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
  ${box('Cấu trúc thị trường',g.stTxt,g.st>0?'text-emerald-300':g.st<0?'text-rose-300':'text-amber-300')}
  ${box('Hỗ trợ swing gần nhất',f(g.sup),'text-emerald-300')}${box('Kháng cự swing gần nhất',f(g.res),'text-rose-300')}
- ${box('Vị trí so EMA200',up?'Trên EMA200':'Dưới EMA200',up?'text-emerald-300':'text-rose-300',f(g.e200))}
+ ${g.e200?box('Vị trí so EMA200',up?'Trên EMA200':'Dưới EMA200',up?'text-emerald-300':'text-rose-300',f(g.e200)):box('EMA200','Chưa đủ nến','','khung này dưới 150 nến')}
  ${box('Volume nến vừa đóng','x'+g.vr.toFixed(2),g.vr>1.5?'text-amber-300':'',g.vr>1.5?'Đột biến so với TB20':'So với trung bình 20 nến')}
  ${box('ATR(14)',f(g.atr),'',(g.atr/g.price*100).toFixed(2)+'% giá')}</div>`}
 function renderMtf(g){
@@ -321,7 +340,7 @@ function renderDeriv(g){
  el.innerHTML=`<div class="text-[11px] font-bold text-slate-400 uppercase mb-2">Dữ liệu phái sinh (BingX + Coinglass)</div>
  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
   ${box('Funding',fr==null?'--':(fr*100).toFixed(4)+'%',fr>0?'text-amber-300':'text-sky-300')}
-  ${box('OI thay đổi ~1H',pc(d.oi),d.oi>0?'text-emerald-300':'text-rose-300')}
+  ${box('OI thay đổi gần đây',pc(d.oi),d.oi>0?'text-emerald-300':'text-rose-300')}
   ${box('Long/Short',d.ls?d.ls.toFixed(2):'--')}
   ${box('Lệch sổ lệnh',d.imb==null?'--':(d.imb*100).toFixed(0)+'%',d.imb>0?'text-emerald-300':'text-rose-300')}
   ${box('Taker mua−bán',d.flow==null?'--':(d.flow*100).toFixed(0)+'%',d.flow>0?'text-emerald-300':'text-rose-300')}
@@ -335,7 +354,7 @@ function draw(g){
  const all=D.k[S.tf],c=S.coin,d=c.dec,cur=all.at(-1),r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1,W=r.width,H=r.height;if(!W)return;
  cv.width=W*dpr;cv.height=H*dpr;const x=cv.getContext('2d');x.scale(dpr,dpr);x.clearRect(0,0,W,H);
  const N=80,ks=all.slice(-N),cl=all.map(v=>v.c),E=p=>ema(cl,p).slice(-N),hi=S.tf==='1w'||S.tf==='1M';
- const e20=E(20),e50=E(50),e200=E(200),vw=hi?null:vwap(all).slice(-N);
+ const e20=E(20),e50=E(50),e200=all.length>=150?E(200):null,vw=hi?null:vwap(all).slice(-N);
  const P=cur.c,up=P>=cur.o,pcol=up?'#10b981':'#ef4444';
  const lv=g&&g.dir?[[g.e1,'#38bdf8','L1'],[g.e2,'#818cf8','L2'],[g.sl,'#f43f5e','SL'],[g.tp1,'#10b981','TP1'],[g.tp2,'#10b981','TP2']]:[];
  let mn=Math.min(...ks.map(v=>v.l)),mx=Math.max(...ks.map(v=>v.h));lv.forEach(l=>{mn=Math.min(mn,l[0]);mx=Math.max(mx,l[0])});
@@ -344,7 +363,7 @@ function draw(g){
  x.font='10px ui-monospace,monospace';x.fillStyle='#94a3b8';x.strokeStyle='rgba(51,65,85,.4)';x.lineWidth=1;
  for(let i=0;i<=4;i++){const p=mn+(mx-mn)*i/4,y=Y(p);x.beginPath();x.moveTo(pl,y);x.lineTo(W-pr,y);x.stroke();x.fillText(fp(p,d),W-pr+4,y+3)}
  const line=(a,col,w=1.3)=>{x.beginPath();x.strokeStyle=col;x.lineWidth=w;a.forEach((v,i)=>{const X=pl+i*sx+sx/2;i?x.lineTo(X,Y(v)):x.moveTo(X,Y(v))});x.stroke()};
- line(e200,'#a78bfa',1.1);line(e50,'#f59e0b');line(e20,'#38bdf8');if(vw)line(vw,'#e879f9',1);
+ if(e200)line(e200,'#a78bfa',1.1);line(e50,'#f59e0b');line(e20,'#38bdf8');if(vw)line(vw,'#e879f9',1);
  ks.forEach((k,i)=>{const X=pl+i*sx+sx/2,u=k.c>=k.o,col=u?'#10b981':'#ef4444',w=Math.max(2,Math.min(9,sx*.65));
   x.strokeStyle=col;x.fillStyle=col;x.lineWidth=1;x.beginPath();x.moveTo(X,Y(k.h));x.lineTo(X,Y(k.l));x.stroke();
   x.fillRect(X-w/2,Math.min(Y(k.o),Y(k.c)),w,Math.max(1.5,Math.abs(Y(k.c)-Y(k.o))))});
@@ -370,7 +389,7 @@ function render(){
  $('lnkBx').href=`https://bingx.com/vi-vn/futures/forward/${c.sym}/`;
  renderTf();renderScan();renderSig(g);renderMtf(g);renderDeriv(g);renderTA(g);draw(g);
  const key=ST.get('cg_key');
- $('status').textContent=`${S.src||'Đang kết nối...'} • Coinglass: ${key?'đã bật':'chưa có key'} • Cập nhật ${S.upd?new Date(S.upd).toLocaleTimeString('vi-VN'):'--'}`;
+ $('status').textContent=`${S.src||'Đang kết nối...'}${S.bxErr&&/dự phòng/.test(S.src)?' (BingX lỗi: '+S.bxErr+')':''} • Coinglass: ${key?'đã bật':'chưa có key'} • Cập nhật ${S.upd?new Date(S.upd).toLocaleTimeString('vi-VN'):'--'}`;
  $('cgBtn').textContent=key?'Coinglass ✓':'Coinglass Key';
 }
 
