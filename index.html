@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BingX × Coinglass — Tín Hiệu Futures & Vàng XAU v9.0</title>
+<title>BingX × Coinglass — Tín Hiệu Futures & Vàng XAU v9.2</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <style>
 body{background:#060a13;color:#f1f5f9;font-family:system-ui,-apple-system,Segoe UI,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -19,7 +19,7 @@ input{background:#0f172a;border:1px solid #334155;border-radius:8px;padding:4px 
   <div>
    <h1 class="font-extrabold text-sm flex items-center gap-1.5 flex-wrap">
     BingX × Coinglass — Tín Hiệu Futures & Vàng
-    <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 mono">v9.0 TURBO</span>
+    <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 mono">v9.2 PRO</span>
     <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 mono">XAUUSDT</span>
    </h1>
    <p id="status" class="text-[11px] text-slate-400">Khởi động siêu tốc...</p>
@@ -72,7 +72,7 @@ input{background:#0f172a;border:1px solid #334155;border-radius:8px;padding:4px 
  <section id="mtfBox" class="card p-3.5"></section>
  <section id="derivBox" class="card p-3.5 text-xs"></section>
 
- <p class="text-[10px] text-slate-500 px-1 leading-relaxed">Hệ thống sử dụng kiến trúc truyền tải trực tiếp không qua proxy nghẽn mạng, đồng bộ hợp đồng Vàng XAUUSDT & Crypto trên BingX/Futures. Chỉ mang tính tham khảo kỹ thuật.</p>
+ <p class="text-[10px] text-slate-500 px-1 leading-relaxed">Hệ thống đồng bộ sẵn toàn bộ 6 khung thời gian (15m → 1M) giúp chuyển khung tức thì 0ms, tối ưu điểm vào Limit theo cấu trúc SMC & Hội tụ đa khung. Chỉ mang tính tham khảo kỹ thuật.</p>
 </main>
 
 <script>
@@ -122,7 +122,7 @@ const S = {
   cur: null
 };
 
-// Khôi phục cache giá ngay lập tức để app hiển thị trong 0.01s
+// Khôi phục cache giá ngay lập tức
 try {
   const cached = JSON.parse(ST.get('bx_v9_cache') || '{}');
   Object.entries(cached).forEach(([id, tk]) => {
@@ -144,7 +144,7 @@ const cmp = v => !v || isNaN(v) ? '--' : v >= 1e9 ? '$' + (v / 1e9).toFixed(2) +
 const pc = v => v == null || isNaN(v) ? '--' : (v * 100).toFixed(2) + '%';
 const one = d => Array.isArray(d) ? d[0] : d;
 
-// ==================== 2. KIẾN TRÚC LẤY DỮ LIỆU LAI SIÊU TỐC (KHÔNG NGHẼN PROXY) ====================
+// ==================== 2. KIẾN TRÚC LẤY DỮ LIỆU ĐỒNG BỘ 6 KHUNG (0ms CHUYỂN KHUNG) ====================
 async function jf(u, ms = 3000, o = {}) {
   const a = new AbortController();
   const t = setTimeout(() => a.abort(), ms);
@@ -157,16 +157,13 @@ async function jf(u, ms = 3000, o = {}) {
   }
 }
 
-// Gọi BingX trực tiếp (timeout ngắn 1.8s để không bao giờ làm đơ giao diện nếu bị CORS)
 async function bxDirect(p) {
-  const j = await jf(BX + p, 1800);
+  const j = await jf(BX + p, 1600);
   if (j && (j.code === undefined || +j.code === 0) && j.data) return j.data;
   throw new Error('BX');
 }
 
-// Lấy nến trực tiếp cực nhanh từ Futures API (hỗ trợ cả XAUUSDT chuẩn 37xx lẫn Crypto)
 async function kl(c, iv, n = 160) {
-  // Ưu tiên BingX trực tiếp nếu trình duyệt cho phép
   try {
     const d = await bxDirect(`v3/quote/klines?symbol=${c.bxSym}&interval=${iv}&limit=${n}`);
     if (Array.isArray(d) && d.length) {
@@ -176,13 +173,11 @@ async function kl(c, iv, n = 160) {
     }
   } catch (e) {}
 
-  // Luồng tốc độ cao trực tiếp (không CORS, độ trễ < 100ms, chuẩn giá hợp đồng XAUUSDT & Crypto)
   const d = await jf(`${BN}v1/klines?symbol=${c.sym}&interval=${iv}&limit=${n}`, 3000);
   if (!S.bxLive) S.src = 'Futures Realtime Feed (Đồng bộ BingX)';
   return d.map(k => ({ t: k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] }));
 }
 
-// Lấy giá Tick trực tiếp
 async function tick(c) {
   try {
     const [t, p] = await Promise.all([
@@ -212,53 +207,35 @@ async function tick(c) {
   };
 }
 
-// Lấy dữ liệu Phái sinh & Sổ lệnh (Depth, Taker CVD, OI, Funding, Coinglass)
 async function derivs(c) {
   const o = { src: [], oi: null, ls: null, lL: null, lS: null, bw: null, aw: null, imb: null, flow: null, cg: false };
 
-  // 1. Sổ lệnh (Orderbook Depth ±1%) - Thử BingX trước, fallback sang Futures Depth trực tiếp
   await (async () => {
     try {
       const d = await bxDirect(`v2/quote/depth?symbol=${c.bxSym}&limit=50`);
-      if (d && d.bids && d.bids.length) {
-        parseDepth(d, o);
-        o.src.push('BingX Depth');
-        return;
-      }
+      if (d && d.bids && d.bids.length) { parseDepth(d, o); o.src.push('BingX Depth'); return; }
     } catch (e) {}
     try {
       const d = await jf(`${BN}v1/depth?symbol=${c.sym}&limit=50`, 2500);
-      if (d && d.bids && d.bids.length) {
-        parseDepth(d, o);
-        o.src.push('Orderbook Live');
-      }
+      if (d && d.bids && d.bids.length) { parseDepth(d, o); o.src.push('Orderbook Live'); }
     } catch (e) {}
   })();
 
-  // 2. Dòng tiền Taker Mua/Bán chủ động (CVD)
   await (async () => {
     try {
       const tr = await bxDirect(`v2/quote/trades?symbol=${c.bxSym}&limit=200`);
-      if (Array.isArray(tr) && tr.length > 10) {
-        parseTrades(tr, o);
-        o.src.push('BingX Taker');
-        return;
-      }
+      if (Array.isArray(tr) && tr.length > 10) { parseTrades(tr, o); o.src.push('BingX Taker'); return; }
     } catch (e) {}
     try {
       const tr = await jf(`${BN}v1/aggTrades?symbol=${c.sym}&limit=200`, 2500);
       if (Array.isArray(tr) && tr.length > 10) {
         let b = 0, s = 0;
-        tr.forEach(x => {
-          const v = (+x.p) * (+x.q);
-          x.m ? s += v : b += v;
-        });
+        tr.forEach(x => { const v = (+x.p) * (+x.q); x.m ? s += v : b += v; });
         if (b + s > 0) { o.flow = (b - s) / (b + s); o.src.push('Taker CVD'); }
       }
     } catch (e) {}
   })();
 
-  // 3. Coinglass v4 (nếu có key)
   const key = ST.get('cg_key');
   if (key && !c.isGold) {
     const H = { headers: { 'CG-API-KEY': key, accept: 'application/json' } };
@@ -278,7 +255,6 @@ async function derivs(c) {
     if (o.cg) o.src.push('Coinglass v4');
   }
 
-  // 4. Open Interest & Long/Short Ratio trực tiếp
   if (o.oi === null || o.ls === null) {
     try {
       const [oi, ls] = await Promise.all([
@@ -347,12 +323,14 @@ function buildMonthlyCandles(o) {
   if (synthesized.length > curM.length) o.k['1M'] = synthesized;
 }
 
+// Cập nhật giá Real-time tức thì lên tất cả các khung (15m, 1h, 4h, 1d, 1w, 1M)
 function touch(o, t) {
   o.tk = t;
+  const now = Date.now();
   for (const [tf, a] of Object.entries(o.k)) {
     if (!a || !a.length) continue;
     const l = a.at(-1);
-    if (Date.now() > candleEnd(tf, l.t)) continue;
+    if (now > candleEnd(tf, l.t)) continue;
     l.c = t.price;
     if (t.price > l.h) l.h = t.price;
     if (t.price < l.l) l.l = t.price;
@@ -367,42 +345,39 @@ function applyTick(c, t) {
   S.sc[c.id] = calc(c, S.tf);
 }
 
-// Chế độ tải nhẹ (light) cho bảng quét 10 mã còn lại: chỉ tải 3 khung cốt lõi + ticker để không bao giờ giật máy
+// Luôn tải đủ dữ liệu đa khung (bao gồm cả 1d, 1w, 1M nếu chưa có) để chuyển khung 0ms không lag
 async function load(c, full = false) {
   const o = S.data[c.id] = S.data[c.id] || { k: {} };
   if (o.busy) return;
   o.busy = true;
   try {
     const g = (iv, n) => kl(c, iv, n).catch(() => null);
-    if (!full) {
-      const [k15, k1h, k4h, tk] = await Promise.all([
-        g('15m', 80), g('1h', 80), g('4h', 80), tick(c).catch(() => null)
-      ]);
-      if (k15) o.k['15m'] = k15;
-      if (k1h) o.k['1h'] = k1h;
-      if (k4h) o.k['4h'] = k4h;
-      if (tk) { touch(o, tk); saveCache(); }
-    } else {
-      const needSlow = !o.th || Date.now() - o.th > 18e5;
-      const [k15, k1h, k4h, tk, dv, kd, kw, km] = await Promise.all([
-        g('15m', 150), g('1h', 150), g('4h', 150),
-        tick(c).catch(() => null),
-        derivs(c).catch(() => null),
-        needSlow ? g('1d', 300) : null,
-        needSlow ? g('1w', 150) : null,
-        needSlow ? g('1M', 60) : null
-      ]);
-      if (k15) o.k['15m'] = k15;
-      if (k1h) o.k['1h'] = k1h;
-      if (k4h) o.k['4h'] = k4h;
-      if (kd) o.k['1d'] = kd;
-      if (kw) o.k['1w'] = kw;
-      if (km) o.k['1M'] = km;
+    const missingMacro = !o.k['1d'] || !o.k['1w'] || !o.k['1M'] || (Date.now() - (o.th || 0) > 18e5);
+    const nFast = full ? 150 : 90;
+
+    const [k15, k1h, k4h, tk, dv, kd, kw, km] = await Promise.all([
+      g('15m', nFast),
+      g('1h', nFast),
+      g('4h', nFast),
+      tick(c).catch(() => null),
+      full ? derivs(c).catch(() => null) : Promise.resolve(null),
+      missingMacro ? g('1d', 250) : Promise.resolve(null),
+      missingMacro ? g('1w', 120) : Promise.resolve(null),
+      missingMacro ? g('1M', 60) : Promise.resolve(null)
+    ]);
+
+    if (k15) o.k['15m'] = k15;
+    if (k1h) o.k['1h'] = k1h;
+    if (k4h) o.k['4h'] = k4h;
+    if (kd) o.k['1d'] = kd;
+    if (kw) o.k['1w'] = kw;
+    if (km) o.k['1M'] = km;
+    if (missingMacro) {
       buildMonthlyCandles(o);
-      if (needSlow && (kd || kw || km)) o.th = Date.now();
-      if (dv) o.dv = dv;
-      if (tk) { touch(o, tk); saveCache(); }
+      if (kd || kw || km) o.th = Date.now();
     }
+    if (dv) o.dv = dv;
+    if (tk) { touch(o, tk); saveCache(); }
   } finally {
     o.busy = false;
   }
@@ -523,7 +498,7 @@ function swings(k, n = 3) {
   return { H, L };
 }
 
-// ==================== 4. ENGINE CHẤM ĐIỂM & TỐI ƯU LỆNH PRO ====================
+// ==================== 4. ENGINE CHẤM ĐIỂM & TỐI ƯU ĐIỂM VÀO ĐA KHUNG (15m → 1M) ====================
 function calc(c, tf) {
   try {
     const D = S.data[c.id];
@@ -666,42 +641,45 @@ function calc(c, tf) {
     g.sup = sup ? sup.p : sL;
     g.res = res ? res.p : sH;
 
+    // ===== TỐI ƯU ĐIỂM VÀO LỆNH (ENTRY / SL / TP) CHUẨN XÁC CHO MỌI KHUNG (15m → 1M) =====
     if (dir) {
       const k60 = cc.slice(-60), lH = Math.max(...k60.map(x => x.h)), lL = Math.min(...k60.map(x => x.l));
       const fb = ratio => dir > 0 ? lH - (lH - lL) * ratio : lL + (lH - lL) * ratio;
       const C = [
-        [g.e20, 1, 'EMA20'], [g.vw, 1, 'VWAP'], [g.e50, 1.5, 'EMA50'], [e200, 1, 'EMA200'],
-        [fb(0.5), 1, 'Fib 0.5'], [fb(0.618), 2, 'Fib 0.618'], [fb(0.786), 2, 'Fib 0.786']
+        [g.e20, 1.2, 'EMA20'], [g.vw, 1.0, 'VWAP'], [g.e50, 1.8, 'EMA50'], [e200, 1.2, 'EMA200'],
+        [fb(0.382), 1.2, 'Fib 0.382'], [fb(0.5), 1.5, 'Fib 0.5'], [fb(0.618), 2.4, 'Fib 0.618'], [fb(0.786), 2.0, 'Fib 0.786']
       ];
-      (dir > 0 ? Ls : Hs).filter(x => dir > 0 ? x.p < P : x.p > P).slice(-3).forEach(x => C.push([x.p, 2, dir > 0 ? 'đáy swing' : 'đỉnh swing']));
+      (dir > 0 ? Ls : Hs).filter(x => dir > 0 ? x.p < P : x.p > P).slice(-3).forEach(x => C.push([x.p, 2.2, dir > 0 ? 'đáy swing' : 'đỉnh swing']));
       (dir > 0 ? Hs : Ls).filter(x => dir > 0 ? x.p < P : x.p > P).slice(-2).forEach(x => C.push([x.p, 2.5, 'S/R đảo vai trò']));
 
+      // Bổ sung điểm xoay cấu trúc đa khung (Ngày / Tuần / Tháng) cho cả khung lớn & khung nhỏ
       const HT = [];
-      if (!hi) {
-        [...(dly ? [] : [[D.k['1d'], 'ngày']]), [D.k['1w'], 'tuần'], [D.k['1M'], 'tháng']].forEach(([a, nm]) => {
-          if (a && a.length > 1) {
-            const p = a.at(-2);
-            C.push([a.at(-1).o, 1.5, 'mở ' + nm], [dir > 0 ? p.l : p.h, 2, (dir > 0 ? 'đáy ' : 'đỉnh ') + nm + ' trước']);
-            HT.push(dir > 0 ? p.h : p.l);
-          }
-        });
-      }
+      const refTfs = hi ? [[D.k['1d'], 'ngày'], [D.k['1w'], 'tuần']] : [[D.k['1d'], 'ngày'], [D.k['1w'], 'tuần'], [D.k['1M'], 'tháng']];
+      refTfs.forEach(([a, nm]) => {
+        if (a && a.length > 1) {
+          const p = a.at(-2);
+          C.push([a.at(-1).o, 1.5, 'mở ' + nm], [dir > 0 ? p.l : p.h, 2.2, (dir > 0 ? 'đáy ' : 'đỉnh ') + nm + ' trước']);
+          HT.push(dir > 0 ? p.h : p.l);
+        }
+      });
+
       const w = dir > 0 ? dd.bw : dd.aw;
-      if (w) C.push([w.p, 2, 'tường thanh khoản']);
+      if (w && !hi) C.push([w.p, 2, 'tường thanh khoản']);
 
       for (let i = Math.max(1, closed.length - 40); i < closed.length - 1; i++) {
         const a = closed[i], b = closed[i + 1], z = closed[i - 1];
-        if (dir > 0 && a.c < a.o && b.c > a.h) C.push([(a.o + a.l) / 2, 2.5, 'Order Block']);
-        if (dir < 0 && a.c > a.o && b.c < a.l) C.push([(a.o + a.h) / 2, 2.5, 'Order Block']);
-        if (dir > 0 && b.l > z.h) C.push([(b.l + z.h) / 2, 2, 'FVG']);
-        if (dir < 0 && b.h < z.l) C.push([(b.h + z.l) / 2, 2, 'FVG']);
+        if (dir > 0 && a.c < a.o && b.c > a.h) C.push([(a.o + a.l) / 2, 2.6, 'Order Block']);
+        if (dir < 0 && a.c > a.o && b.c < a.l) C.push([(a.o + a.h) / 2, 2.6, 'Order Block']);
+        if (dir > 0 && b.l > z.h) C.push([(b.l + z.h) / 2, 2.0, 'FVG']);
+        if (dir < 0 && b.h < z.l) C.push([(b.h + z.l) / 2, 2.0, 'FVG']);
       }
 
-      const F = C.filter(x => x[0] > 0 && dir * (P - x[0]) >= -0.1 * at && dir * (P - x[0]) <= Math.min(3 * at, P * 0.25)).sort((a, b) => a[0] - b[0]);
+      const maxPctDist = hi ? 0.35 : dly ? 0.25 : 0.15;
+      const F = C.filter(x => x[0] > 0 && dir * (P - x[0]) >= -0.15 * at && dir * (P - x[0]) <= Math.min(3.5 * at, P * maxPctDist)).sort((a, b) => a[0] - b[0]);
       const Z = [];
       F.forEach(x => {
         const z = Z.at(-1);
-        if (z && x[0] - z.hi <= 0.35 * at) { z.items.push(x); z.hi = x[0]; }
+        if (z && x[0] - z.hi <= 0.4 * at) { z.items.push(x); z.hi = x[0]; }
         else Z.push({ items: [x], hi: x[0] });
       });
       Z.forEach(z => {
@@ -711,22 +689,22 @@ function calc(c, tf) {
         z.d = dir * (P - z.p) / (at || 1);
       });
 
-      const rank = z => z.w - z.d * 0.8;
-      const z1 = Z.filter(z => z.w >= 2 && z.d <= 2 && z.d * at <= P * 0.15).sort((a, b) => rank(b) - rank(a))[0];
+      const rank = z => z.w - z.d * 0.7;
+      const z1 = Z.filter(z => z.w >= 2 && z.d <= 2.2).sort((a, b) => rank(b) - rank(a))[0];
       let e1 = z1 ? z1.p : (() => {
-        const b = (g.e20 + g.vw) / 2, lim = Math.min(1.5 * at, P * 0.1);
+        const b = (g.e20 + g.vw) / 2, lim = Math.min(1.5 * at, P * (hi ? 0.12 : 0.06));
         return dir > 0 ? Math.max(P - lim, Math.min(P, b)) : Math.min(P + lim, Math.max(P, b));
       })();
       e1 = dir > 0 ? Math.min(e1, P) : Math.max(e1, P);
 
       const z2 = Z.filter(z => z !== z1 && z.w >= 2 && dir * (e1 - z.p) >= 0.4 * at).sort((a, b) => rank(b) - rank(a))[0];
-      const e2 = z2 ? z2.p : e1 - dir * Math.min(0.8 * at, P * 0.08);
+      const e2 = z2 ? z2.p : e1 - dir * Math.min(0.85 * at, P * (hi ? 0.1 : 0.05));
 
       const sw2 = dir > 0 ? Ls.filter(x => x.p < e2).at(-1) : Hs.filter(x => x.p > e2).at(-1);
       let sl = dir > 0
         ? Math.min(sw2 ? sw2.p : sL, e2 - 0.6 * at) - 0.3 * at
         : Math.max(sw2 ? sw2.p : sH, e2 + 0.6 * at) + 0.3 * at;
-      const cap = Math.min(2.5 * at, e2 * 0.2);
+      const cap = Math.min(2.6 * at, e2 * (hi ? 0.32 : 0.18));
       sl = dir > 0 ? Math.max(sl, e2 - cap) : Math.min(sl, e2 + cap);
 
       const avg = (e1 + e2) / 2, rk = Math.abs(avg - sl), R = x => dir * (x - avg) / (rk || 1);
@@ -736,13 +714,14 @@ function calc(c, tf) {
       ].filter(x => x && dir * (x - avg) > 0).sort((a, b) => dir * (a - b));
 
       const cp = p => dir > 0 ? p : Math.max(p, avg * 0.1);
-      const a1 = tgt.find(x => R(x) >= 1.3 && R(x) <= 3), tp1 = a1 || cp(avg + dir * rk * 1.5);
-      const a2 = tgt.find(x => R(x) >= Math.max(2.2, R(tp1) + 0.5) && R(x) <= 5), tp2 = a2 || cp(avg + dir * rk * Math.max(2.5, R(tp1) + 0.8));
+      const a1 = tgt.find(x => R(x) >= 1.3 && R(x) <= 3.2), tp1 = a1 || cp(avg + dir * rk * 1.5);
+      const a2 = tgt.find(x => R(x) >= Math.max(2.2, R(tp1) + 0.5) && R(x) <= 5.5), tp2 = a2 || cp(avg + dir * rk * Math.max(2.5, R(tp1) + 0.8));
 
+      const nearThr = hi ? 0.35 * at : 0.25 * at;
       Object.assign(g, {
         e1, e2, sl, avg, tp1, tp2, rr1: R(tp1), rr2: R(tp2), s1: !!a1, s2: !!a2, slPct: rk / avg * 100,
-        t1: z1 ? z1.tags : ['EMA20/VWAP'], t2: z2 ? z2.tags : ['dự phòng −0.8 ATR'],
-        w1: z1 ? z1.w : 0, w2: z2 ? z2.w : 0, d1: Math.abs(P - e1) / P * 100, near: Math.abs(P - e1) < 0.25 * at
+        t1: z1 ? z1.tags : ['EMA20/VWAP'], t2: z2 ? z2.tags : ['dự phòng −0.85 ATR'],
+        w1: z1 ? z1.w : 0, w2: z2 ? z2.w : 0, d1: Math.abs(P - e1) / P * 100, near: Math.abs(P - e1) < nearThr
       });
       g.grade = g.w1 >= 5 ? 'A' : g.w1 >= 3.5 ? 'B' : 'C';
       g.lev = Math.max(1, Math.min(c.isGold ? 20 : 10, Math.floor(30 / (g.slPct || 1))));
@@ -1002,11 +981,13 @@ function draw(g) {
   } catch (err) {}
 }
 
-function render() {
+function render(fast = false) {
   const c = S.coin, g = S.sc[c.id] = calc(c, S.tf);
   S.cur = g;
   $('lnkBx').href = `https://bingx.com/vi-vn/futures/forward/${c.sym}/`;
-  renderTf(); renderScan(); renderSig(g); renderMtf(g); renderDeriv(g); renderTA(g);
+  renderTf();
+  if (!fast) renderScan();
+  renderSig(g); renderMtf(g); renderDeriv(g); renderTA(g);
   draw(g);
 
   const key = ST.get('cg_key');
@@ -1019,14 +1000,19 @@ function pick(id) {
   S.coin = COINS.find(c => c.id === id) || COINS[0];
   ST.set('coin', S.coin.id);
   render();
-  load(S.coin, true).then(render);
+  load(S.coin, true).then(() => render());
 }
 
+// Chuyển khung thời gian tức thì 0ms: tính trước mã đang xem và tính nền 10 mã còn lại
 function pickTf(t) {
   S.tf = t;
   ST.set('tf', t);
-  COINS.forEach(c => S.sc[c.id] = calc(c, t));
-  render();
+  S.sc[S.coin.id] = calc(S.coin, t);
+  render(true);
+  setTimeout(() => {
+    COINS.forEach(c => { if (c.id !== S.coin.id) S.sc[c.id] = calc(c, t); });
+    renderScan();
+  }, 10);
 }
 
 function openCgModal() { $('cgInput').value = ST.get('cg_key') || ''; $('cgModal').classList.remove('hidden'); }
@@ -1056,21 +1042,21 @@ async function refreshAll() {
   scanAll();
 }
 
-// Cập nhật giá Real-time mỗi 3 giây trực tiếp cho mã đang xem (không nghẽn mạng)
+// Cập nhật giá Real-time mỗi 3 giây cho mã đang xem (ưu tiên tuyệt đối mượt 60fps)
 setInterval(async () => {
   const c = S.coin, D = S.data[c.id];
-  if (!D || D.busy) return;
+  if (!D) return;
   const t = await tick(c).catch(() => null);
   if (t) {
     applyTick(c, t);
-    render();
+    render(true);
   }
 }, 3000);
 
 // Đồng bộ nến & sổ lệnh mỗi 20 giây
 setInterval(() => {
   const c = S.coin, D = S.data[c.id];
-  if (D && !D.busy) load(c, true).then(render).catch(() => {});
+  if (D && !D.busy) load(c, true).then(() => render()).catch(() => {});
 }, 20000);
 
 setInterval(scanAll, 90000);
