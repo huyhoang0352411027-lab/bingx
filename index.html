@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>BingX × Coinglass — Tín Hiệu Futures & Vàng v9.6</title>
+<title>BingX × Coinglass — Tín Hiệu Futures & Vàng v9.7</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <style>
 body{background:#060a13;color:#f1f5f9;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
@@ -22,7 +22,7 @@ input:focus{border-color:#38bdf8}
   <div>
    <h1 class="font-extrabold text-sm flex items-center gap-1.5 flex-wrap">
     BingX × Coinglass — Tín Hiệu Futures & Vàng
-    <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 mono">v9.6 SYNC-PRO</span>
+    <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 mono">v9.7 ANTI-TRAP</span>
     <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 mono">XAUUSDT</span>
    </h1>
    <p id="status" class="text-[11px] text-slate-400">Đang khởi tạo kết nối...</p>
@@ -83,7 +83,7 @@ input:focus{border-color:#38bdf8}
  <section id="derivBox" class="card p-3.5 text-xs"></section>
 
  <p class="text-[10px] text-slate-500 px-1 leading-relaxed">
-  Tín hiệu đồng bộ trực tiếp hành động giá Real-time, EMA, RSI, ADX, cấu trúc SMC, Sóng chủ BTC và dòng tiền phái sinh. Đường Hỗ trợ (HT) và Kháng cự (KC) trên biểu đồ đồng bộ 1:1 với bảng thông số kỹ thuật.
+  v9.7 Anti-Trap: Tích hợp bộ lọc chống đuổi đáy/đỉnh (Overextension Guard), nhận diện quét thanh khoản rút chân (Liquidity Sweep Reversal) và xác nhận nến từ chối tại vùng Pullback trước khi kích hoạt tín hiệu vào lệnh.
  </p>
 </main>
 
@@ -160,7 +160,7 @@ async function jf(u, ms = 4000, o = {}) {
 
 const bxs = c => c.bxSym || c.sym.replace('USDT', '-USDT');
 async function bx(p) {
-  const j = await jf(BX + p, 3200);
+  const j = await jf(BX + p, 3000);
   if (!j || (j.code !== undefined && +j.code !== 0)) throw new Error('BX');
   return j.data;
 }
@@ -206,6 +206,8 @@ async function tick(c) {
 
 async function derivs(c) {
   const o = { src: [], oi: null, ls: null, lL: null, lS: null, bw: null, aw: null, imb: null, flow: null, cg: false };
+
+  // 1. Sổ lệnh (BingX ưu tiên, Binance Futures dự phòng trực tiếp)
   try {
     const d = await bx(`v2/quote/depth?symbol=${bxs(c)}&limit=100`);
     if (d && d.bids && d.bids.length) {
@@ -224,8 +226,29 @@ async function derivs(c) {
       o.bw = B.b; o.aw = A.b; o.imb = t ? (B.u - A.u) / t : 0;
       o.src.push('BingX depth');
     }
-  } catch (e) {}
+  } catch (e) {
+    try {
+      const d = await jf(`https://fapi.binance.com/fapi/v1/depth?symbol=${c.sym}&limit=100`, 3000);
+      if (d && d.bids && d.bids.length) {
+        const px = +d.bids[0][0];
+        const sd = a => {
+          let b = null, u = 0;
+          (a || []).forEach(([p, q]) => {
+            p = +p; q = +q;
+            if (Math.abs(p - px) / px > 0.01) return;
+            const v = p * q; u += v;
+            if (!b || v > b.u) b = { p, u: v };
+          });
+          return { b, u };
+        };
+        const B = sd(d.bids), A = sd(d.asks), t = A.u + B.u;
+        o.bw = B.b; o.aw = A.b; o.imb = t ? (B.u - A.u) / t : 0;
+        o.src.push('Orderbook');
+      }
+    } catch (e2) {}
+  }
 
+  // 2. Dòng tiền Taker Mua/Bán chủ động (BingX -> Binance Taker Ratio)
   try {
     const tr = await bx(`v2/quote/trades?symbol=${bxs(c)}&limit=500`);
     if (Array.isArray(tr) && tr.length > 20) {
@@ -236,8 +259,18 @@ async function derivs(c) {
       });
       if (b + s > 0) { o.flow = (b - s) / (b + s); o.src.push('BingX taker'); }
     }
-  } catch (e) {}
+  } catch (e) {
+    try {
+      const tk = await jf(`https://fapi.binance.com/futures/data/takerlongshortRatio?symbol=${c.sym}&period=15m&limit=2`, 3000);
+      if (Array.isArray(tk) && tk.length) {
+        const last = tk.at(-1);
+        const bv = +last.buyVol || 0, sv = +last.sellVol || 0;
+        if (bv + sv > 0) { o.flow = (bv - sv) / (bv + sv); o.src.push('Taker flow'); }
+      }
+    } catch (e2) {}
+  }
 
+  // 3. Open Interest & Long/Short Ratio
   try {
     const r = one(await bx(`v2/quote/openInterest?symbol=${bxs(c)}`));
     const v = r ? +r.openInterest : 0;
@@ -469,7 +502,7 @@ function swings(k, n = 3) {
   return { H, L };
 }
 
-// ==================== 4. ENGINE CHẤM ĐIỂM & ĐỒNG BỘ 1:1 VỚI BIỂU ĐỒ ====================
+// ==================== 4. ENGINE CHẤM ĐIỂM CHỐNG BẪY (ANTI-TRAP v9.7) ====================
 function calc(c, tf) {
   try {
     const D = S.data[c.id];
@@ -481,7 +514,7 @@ function calc(c, tf) {
 
     const dd = D.dv || {}, P = D.tk ? D.tk.price : rawK.at(-1).c, fr = D.tk ? D.tk.fr : null;
 
-    // 1. Đọc xu hướng đa khung (bao gồm cả giá Real-time đang chạy để không bị trễ nhịp bứt phá trong ngày)
+    // 1. Đọc xu hướng đa khung (kết hợp vị thế EMA và hành động giá live)
     const FS = FR[tf], tr = {}, rs = {};
     for (const t of ALLF) {
       const a = D.k[t];
@@ -494,7 +527,6 @@ function calc(c, tf) {
       rs[t] = rsiS(q, Math.min(14, q.length - 1)).at(-1);
     }
 
-    // Chuỗi nến đầy đủ có cập nhật giá live cho cây nến cuối + chuỗi nến đã đóng để đọc Swing
     const liveAll = rawK.map((x, idx) => idx === rawK.length - 1 ? { ...x, c: P, h: Math.max(x.h, P), l: Math.min(x.l, P) } : x);
     const closed = rawK.length > 6 ? rawK.slice(0, -1) : rawK.slice();
 
@@ -515,34 +547,55 @@ function calc(c, tf) {
       vwv = vwap(liveAll).at(-1);
     }
 
-    let s = (tr[FS[0]] || 0) * 24 + (tr[FS[1]] || 0) * 20 + (tr[FS[2]] || 0) * 10 + (hi || dly ? 0 : (tr['1w'] || 0) * 6 + (tr['1d'] || 0) * 8);
+    // Trọng số đa khung cân bằng hơn (giảm độ trễ EMA để tránh dính bẫy đuổi đáy/đỉnh)
+    let s = (tr[FS[0]] || 0) * 18 + (tr[FS[1]] || 0) * 15 + (tr[FS[2]] || 0) * 8 + (hi || dly ? 0 : (tr['1w'] || 0) * 5 + (tr['1d'] || 0) * 6);
     const n = [];
     const liveCandle = liveAll.at(-1), lastClosed = closed.at(-1), look = closed.slice(-16);
 
-    // Bắt nhịp bứt phá Real-time (giá live hoặc nến vừa đóng vượt đỉnh/thủng đáy)
+    // 2. BỘ PHÁT HIỆN BẪY QUÉT THANH KHOẢN (LIQUIDITY SWEEP / STOP-HUNT) vs PHÁ VỠ THẬT
+    let isSweepRev = false;
     if (look.length) {
       const hi16 = Math.max(...look.map(x => x.h)), lo16 = Math.min(...look.map(x => x.l));
-      if (P > hi16 || lastClosed.c > hi16) { s += 14; n.push('phá đỉnh 16 nến'); }
-      else if (P < lo16 || lastClosed.c < lo16) { s -= 14; n.push('thủng đáy 16 nến'); }
+      const sweptLow = (liveCandle.l < lo16 && P > lo16) || (lastClosed.l < lo16 && lastClosed.c > lo16 && P > lo16);
+      const sweptHigh = (liveCandle.h > hi16 && P < hi16) || (lastClosed.h > hi16 && lastClosed.c < hi16 && P < hi16);
+
+      if (sweptLow) {
+        isSweepRev = true;
+        s += 22;
+        n.push('⚡ Bẫy quét đáy & rút chân lên (Stop-Hunt Bullish)');
+      } else if (sweptHigh) {
+        isSweepRev = true;
+        s -= 22;
+        n.push('⚡ Bẫy quét đỉnh & rút râu xuống (Stop-Hunt Bearish)');
+      } else if (P > hi16 && lastClosed.c > hi16) {
+        s += 10;
+        n.push('phá đỉnh 16 nến (đã xác nhận đóng nến)');
+      } else if (P < lo16 && lastClosed.c < lo16) {
+        s -= 10;
+        n.push('thủng đáy 16 nến (đã xác nhận đóng nến)');
+      }
     }
 
-    // Xung lực nến đang chạy & biến động 24H mạnh
-    const liveMove = (P - liveCandle.o) / (at || 1);
-    if (liveMove > 0.7) { s += 8; n.push('xung lực nến Live tăng mạnh'); }
-    else if (liveMove < -0.7) { s -= 8; n.push('xung lực nến Live giảm mạnh'); }
-
-    if (!hi && D.tk && Math.abs(D.tk.chg) >= 4.0) {
-      const chgDir = D.tk.chg > 0 ? 1 : -1;
-      s += chgDir * 8;
-      n.push(`sóng 24H mạnh (${D.tk.chg > 0 ? '+' : ''}${D.tk.chg.toFixed(1)}%)`);
+    // 3. NHẬN DIỆN NẾN RÚT CHÂN / HẤP THỤ LỰC TẠI CÂY NẾN LIVE & NẾN VỪA ĐÓNG
+    const liveRange = liveCandle.h - liveCandle.l;
+    const liveLowerWick = Math.min(liveCandle.o, P) - liveCandle.l;
+    const liveUpperWick = liveCandle.h - Math.max(liveCandle.o, P);
+    if (liveRange > 0.8 * at) {
+      if (liveLowerWick > liveRange * 0.55 && P >= liveCandle.o) {
+        s += 12;
+        n.push('lực mua hấp thụ mạnh ở đáy nến Live');
+      } else if (liveUpperWick > liveRange * 0.55 && P <= liveCandle.o) {
+        s -= 12;
+        n.push('lực bán xả mạnh ở đỉnh nến Live');
+      }
     }
 
-    if (dv > 0) { s += 10; n.push('phân kỳ RSI tăng'); }
-    if (dv < 0) { s -= 10; n.push('phân kỳ RSI giảm'); }
+    if (dv > 0) { s += 11; n.push('phân kỳ RSI tăng'); }
+    if (dv < 0) { s -= 11; n.push('phân kỳ RSI giảm'); }
     const [pd, pn] = pat(closed);
-    if (pd) { s += pd * 6; n.push(pn); }
+    if (pd) { s += pd * 7; n.push(pn); }
 
-    // Đọc cấu trúc Swing trên chuỗi nến đã đóng (nguồn duy nhất cho cả HT/KC)
+    // 4. Đọc cấu trúc Swing & CHoCH
     const { H: Hs, L: Ls } = swings(closed, closed.length < 25 ? 1 : hi ? 2 : 3);
     let st = 0, stTxt = 'Chưa đủ swing để đọc cấu trúc';
     if (Hs.length > 1 && Ls.length > 1) {
@@ -550,10 +603,10 @@ function calc(c, tf) {
       if (h1 > h0 && l1 > l0) { st = 1; stTxt = 'Đỉnh cao dần + đáy cao dần (HH-HL)'; }
       else if (h1 < h0 && l1 < l0) { st = -1; stTxt = 'Đỉnh thấp dần + đáy thấp dần (LH-LL)'; }
       else stTxt = 'Đi ngang / đang chuyển pha';
-      if (st < 0 && P > h1) { s += 10; n.push('CHoCH tăng (phá đỉnh LH)'); }
-      if (st > 0 && P < l1) { s -= 10; n.push('CHoCH giảm (thủng đáy HL)'); }
+      if (st < 0 && P > h1) { s += 14; n.push('CHoCH tăng (phá đỉnh LH)'); }
+      if (st > 0 && P < l1) { s -= 14; n.push('CHoCH giảm (thủng đáy HL)'); }
     }
-    s += st * 14;
+    s += st * 11;
     if (st) n.push(st > 0 ? 'cấu trúc HH-HL' : 'cấu trúc LH-LL');
 
     const e200 = cl.length >= 150 ? ema(cl, 200).at(-1) : null;
@@ -567,39 +620,57 @@ function calc(c, tf) {
       n.push('volume xác nhận ' + (vd > 0 ? 'mua' : 'bán'));
     }
 
+    // 5. BỘ LỌC CHỐNG ĐUỔI ĐÁY / ĐUỔI ĐỈNH (MEAN REVERSION / OVEREXTENSION GUARD)
+    const e20Now = e20.at(-1);
+    const stretchAtr = (P - e20Now) / (at || 1); // Dương = giá cao hơn EMA20, Âm = giá rơi sâu dưới EMA20
+    let overextended = false;
+    if (s < 0 && (stretchAtr < -1.55 || r < 33)) {
+      overextended = true;
+      const pen = Math.min(22, Math.round(Math.abs(stretchAtr) * 8));
+      s += pen;
+      n.push(`⚠ Đã rơi sâu (${Math.abs(stretchAtr).toFixed(1)} ATR dưới EMA20) – dễ giật hồi`);
+    } else if (s > 0 && (stretchAtr > 1.55 || r > 67)) {
+      overextended = true;
+      const pen = Math.min(22, Math.round(Math.abs(stretchAtr) * 8));
+      s -= pen;
+      n.push(`⚠ Đã tăng nóng (${stretchAtr.toFixed(1)} ATR trên EMA20) – dễ chỉnh`);
+    }
+
     if (adx < 17) {
       s = Math.round(s * 0.82);
       n.push(`ADX thấp (${adx.toFixed(0)} - Sideway)`);
     }
 
-    if (s > 0 && r > 74) { s -= 10; n.push('RSI quá mua'); }
-    if (s < 0 && r < 26) { s += 10; n.push('RSI quá bán'); }
-
+    // 6. Dữ liệu phái sinh & Nhận diện bẫy Squeeze
     const dir0 = Math.sign(s);
     if (fr != null && !isNaN(fr)) {
       if (fr > 0.0005) { s -= 8; n.push('funding cao (đông Long)'); }
-      else if (fr < -0.0005) { s += 8; n.push('funding âm (đông Short)'); }
+      else if (fr < -0.0005) { s += 10; n.push('funding âm (dễ giật Short Squeeze)'); }
     }
-    if (dd.imb != null) s += Math.round(dd.imb * 5);
+    if (dd.imb != null) s += Math.round(dd.imb * 6);
     if (dd.flow != null) {
-      s += Math.round(dd.flow * 5);
-      if (Math.abs(dd.flow) > 0.2) n.push(dd.flow > 0 ? 'taker mua áp đảo' : 'taker bán áp đảo');
+      s += Math.round(dd.flow * 7);
+      if (Math.abs(dd.flow) > 0.18) n.push(dd.flow > 0 ? 'taker mua chủ động' : 'taker bán chủ động');
     }
     if (dd.oi != null && dir0) {
-      if (dd.oi > 0.01) { s += dir0 * 6; n.push('OI tăng xác nhận'); }
-      else if (dd.oi < -0.01) { s -= dir0 * 6; n.push('OI giảm (đà yếu)'); }
+      // Nếu giá đã giảm sâu mà OI tăng mạnh -> đám đông FOMO Short ở đáy -> cảnh báo Squeeze
+      if (dd.oi > 0.015 && overextended) {
+        s -= dir0 * 8;
+        n.push('⚠ OI tăng mạnh tại vùng quá giãn (Nguy cơ Squeeze ngược)');
+      } else if (dd.oi > 0.01) {
+        s += dir0 * 5;
+        n.push('OI tăng xác nhận');
+      } else if (dd.oi < -0.01) {
+        s -= dir0 * 5;
+        n.push('OI giảm (đóng vị thế)');
+      }
     }
     if (dd.ls) {
       if (dd.ls > 1.8) { s -= 6; n.push('L/S lệch Long'); }
-      else if (dd.ls < 0.7) { s += 6; n.push('L/S lệch Short'); }
+      else if (dd.ls < 0.72) { s += 7; n.push('L/S lệch Short (dễ Squeeze)'); }
     }
-    if (dd.lL != null && dd.lL > 5e6 && dd.lL > dd.lS * 3) { s += 5; n.push('vừa quét thanh lý Long'); }
-    if (dd.lS != null && dd.lS > 5e6 && dd.lS > dd.lL * 3) { s -= 5; n.push('vừa quét thanh lý Short'); }
-
-    if (c.isGold) {
-      const uh = new Date().getUTCHours();
-      if (uh >= 12 && uh <= 20) n.push('Phiên Âu-Mỹ (Vàng thanh khoản cao)');
-    }
+    if (dd.lL != null && dd.lL > 5e6 && dd.lL > dd.lS * 3) { s += 6; n.push('vừa quét thanh lý Long'); }
+    if (dd.lS != null && dd.lS > 5e6 && dd.lS > dd.lL * 3) { s -= 6; n.push('vừa quét thanh lý Short'); }
 
     // Đồng bộ sóng chủ BTC cho nhóm AI & Altcoin
     let btcConflict = false;
@@ -631,9 +702,9 @@ function calc(c, tf) {
     if (!hi && tr['1w'] && sg) n.push(Math.sign(tr['1w']) === sg ? 'thuận bias tuần' : '⚠ ngược bias tuần');
 
     const score = Math.max(-100, Math.min(100, Math.round(s)));
-    const dir = score >= 26 ? 1 : score <= -26 ? -1 : 0;
+    const dir = score >= 28 ? 1 : score <= -28 ? -1 : 0;
 
-    // Nguồn duy nhất cho Hỗ trợ (sup) & Kháng cự (res) hiển thị đồng bộ trên cả Chart và Bảng kỹ thuật
+    // Nguồn duy nhất cho Hỗ trợ (sup) & Kháng cự (res)
     const visN = Math.min(80, liveAll.length);
     const visSlice = liveAll.slice(-visN);
     const visH = Math.max(...visSlice.map(x => x.h)), visL = Math.min(...visSlice.map(x => x.l));
@@ -643,8 +714,8 @@ function calc(c, tf) {
     const res = resSwing ? resSwing.p : visH;
 
     const g = {
-      c, tf, score, dir, notes: n, price: P, rsi: r, atr: at, adx, btcConflict,
-      tr, rs, e20: e20.at(-1), e50: e50.at(-1), vw: vwv, sH: visH, sL: visL,
+      c, tf, score, dir, notes: n, price: P, rsi: r, atr: at, adx, btcConflict, overextended, stretchAtr,
+      tr, rs, e20: e20Now, e50: e50.at(-1), vw: vwv, sH: visH, sL: visL,
       sup, res, fr, st, stTxt, e200, vr
     };
 
@@ -652,8 +723,8 @@ function calc(c, tf) {
       const k60 = liveAll.slice(-60), lH = Math.max(...k60.map(x => x.h)), lL = Math.min(...k60.map(x => x.l));
       const fb = ratio => dir > 0 ? lH - (lH - lL) * ratio : lL + (lH - lL) * ratio;
       const C = [
-        [g.e20, 1, 'EMA20'], [g.vw, 1, 'VWAP'], [g.e50, 1.5, 'EMA50'], [e200, 1, 'EMA200'],
-        [fb(0.5), 1, 'Fib 0.5'], [fb(0.618), 2, 'Fib 0.618'], [fb(0.786), 2, 'Fib 0.786']
+        [g.e20, 1.5, 'EMA20'], [g.vw, 1.2, 'VWAP'], [g.e50, 1.8, 'EMA50'], [e200, 1.2, 'EMA200'],
+        [fb(0.5), 1.2, 'Fib 0.5'], [fb(0.618), 2.2, 'Fib 0.618'], [fb(0.786), 2.0, 'Fib 0.786']
       ];
       (dir > 0 ? Ls : Hs).filter(x => dir > 0 ? x.p < P : x.p > P).slice(-3).forEach(x => C.push([x.p, 2, dir > 0 ? 'đáy swing' : 'đỉnh swing']));
       (dir > 0 ? Hs : Ls).filter(x => dir > 0 ? x.p < P : x.p > P).slice(-2).forEach(x => C.push([x.p, 2.5, 'S/R đảo vai trò']));
@@ -722,7 +793,7 @@ function calc(c, tf) {
       Object.assign(g, {
         e1, e2, sl, avg, tp1, tp2, rr1: R(tp1), rr2: R(tp2), s1: !!a1, s2: !!a2, slPct: rk / avg * 100,
         t1: z1 ? z1.tags : ['EMA20/VWAP'], t2: z2 ? z2.tags : ['dự phòng −0.8 ATR'], w1: z1 ? z1.w : 0, w2: z2 ? z2.w : 0,
-        d1: Math.abs(P - e1) / P * 100, near: Math.abs(P - e1) < 0.28 * at
+        d1: Math.abs(P - e1) / P * 100, near: Math.abs(P - e1) < 0.25 * at
       });
       g.grade = g.w1 >= 5 ? 'A' : g.w1 >= 3.5 ? 'B' : 'C';
       g.lev = Math.max(1, Math.min(c.isGold ? 20 : 10, Math.floor(30 / g.slPct)));
@@ -734,13 +805,16 @@ function calc(c, tf) {
     g.status = 'none';
     if (g.dir) {
       const ct = Math.sign(tr[FS[0]]) === -g.dir || (!hi && !dly && Math.sign(tr['1d']) === -g.dir);
-      const ext = Math.sign(P - g.e20) === g.dir && Math.abs(P - g.e20) / (at || 1) > 2.3;
+      const ext = Math.sign(P - g.e20) === g.dir && Math.abs(P - g.e20) / (at || 1) > 1.55;
       const nr = !hi && !dly && D.tk, lo24 = nr ? D.tk.lo : 0, hi24 = nr ? D.tk.hi : 0;
-      const exh = (g.dir < 0 && (r < 28 || (lo24 > 0 && P - lo24 < 0.7 * at))) || (g.dir > 0 && (r > 72 || (hi24 > 0 && hi24 - P < 0.7 * at)));
+      const exh = overextended || (g.dir < 0 && (r < 32 || (lo24 > 0 && P - lo24 < 0.8 * at))) || (g.dir > 0 && (r > 68 || (hi24 > 0 && hi24 - P < 0.8 * at)));
+
+      // Xác nhận nến đảo chiều tại vùng Pullback (không bao giờ báo VÀO LỆNH khi nến đang rơi/tăng thẳng đứng)
+      const pullbackConfirmed = isSweepRev || (g.dir > 0 ? (P >= liveCandle.o || pd > 0) : (P <= liveCandle.o || pd < 0));
+
       if (ct) n.push('⚠ ngược xu hướng khung lớn');
-      if (ext) n.push('giá chạy xa EMA20, không đuổi lệnh');
-      if (exh) { g.exh = 1; n.push(g.dir < 0 ? '⚠ quá bán / sát đáy 24H: không bán đuổi' : '⚠ quá mua / sát đỉnh 24H: không mua đuổi'); }
-      g.status = ct ? 'ct' : (Math.abs(score) >= 42 && g.grade !== 'C' && !ext && !exh && g.near && !g.btcConflict) ? 'enter' : 'wait';
+      if (ext || exh) { g.exh = 1; n.push(g.dir < 0 ? '⚠ sát đáy / đã giảm sâu: cấm Short đuổi' : '⚠ sát đỉnh / đã tăng nóng: cấm Long đuổi'); }
+      g.status = ct ? 'ct' : (Math.abs(score) >= 45 && g.grade !== 'C' && !ext && !exh && g.near && pullbackConfirmed && !g.btcConflict) ? 'enter' : 'wait';
     }
     return g;
   } catch (e) {
@@ -755,7 +829,7 @@ function lab2(g) {
   if (g.bad) return ['SL/TP KHÔNG HỢP LỆ', 'text-slate-300', 'bg-slate-900 border-slate-800'];
   if (g.btcConflict && g.dir) return ['CẨN TRỌNG – NGƯỢC BTC', 'text-amber-300', 'bg-amber-500/10 border-amber-500/35'];
   if (g.status === 'enter') return ['VÀO LỆNH ' + L, G[0], G[1]];
-  if (g.status === 'wait') return ['CHỜ VỀ VÙNG ' + L, W[0], W[1]];
+  if (g.status === 'wait') return [g.exh ? 'ĐÃ GIÃN SÓNG – CHỜ HỒI ' + L : 'CHỜ LIMIT ' + L, W[0], W[1]];
   if (g.status === 'ct') return ['NGƯỢC XU HƯỚNG – BỎ QUA', 'text-amber-300', 'bg-amber-500/10 border-amber-500/30'];
   return ['ĐỨNG NGOÀI', 'text-slate-300', 'bg-slate-800/60 border-slate-700'];
 }
@@ -795,8 +869,8 @@ function renderScan() {
   const list = COINS.filter(c => S.cat === 'ALL' ? true : S.cat === 'AI' ? c.isAI : !c.isAI);
   const tp = list.map(c => S.sc[c.id]).filter(g => g && g.status === 'enter').sort((a, b) => Math.abs(b.score) - Math.abs(a.score));
   $('top').innerHTML = tp.length
-    ? 'Đang ở vùng vào lệnh: ' + tp.map(g => `<b class="${g.score > 0 ? 'text-emerald-400' : 'text-rose-400'}">${g.c.id} ${g.score > 0 ? 'LONG' : 'SHORT'} ${g.score}</b>`).join(' • ')
-    : 'Chưa có mã nào đang ở vùng vào lệnh. Các mã “CHỜ VỀ VÙNG” chỉ nên đặt Limit.';
+    ? 'Đang ở vùng vào lệnh (đã xác nhận hồi & từ chối giá): ' + tp.map(g => `<b class="${g.score > 0 ? 'text-emerald-400' : 'text-rose-400'}">${g.c.id} ${g.score > 0 ? 'LONG' : 'SHORT'} ${g.score}</b>`).join(' • ')
+    : 'Chưa có mã nào đạt điểm vào lệnh tối ưu. Các mã “CHỜ LIMIT” chỉ nên kê sẵn Limit tại EMA20/EMA50/OB, tuyệt đối không đuổi Market.';
 
   $('scan').innerHTML = list.map(c => {
     const D = S.data[c.id], g = S.sc[c.id], act = c.id === S.coin.id;
@@ -838,18 +912,21 @@ function renderSig(g) {
    <div class="flex flex-wrap gap-1 mt-2">${g.notes.map(x => `<span class="px-2 py-0.5 rounded-full bg-slate-800 text-[10px] text-slate-300">${x}</span>`).join('') || '<span class="text-[11px] text-slate-500">Chưa có yếu tố đồng thuận</span>'}</div>`;
 
   if (g.dir) {
-    const btcBanner = g.btcConflict
-      ? `<div class="mt-2.5 p-2 rounded-xl bg-amber-500/10 border border-amber-500/40 text-[11px] text-amber-300 font-semibold">⚠ CẢNH BÁO ĐỒNG BỘ BTC: Sóng chủ BTC (4H & 1H) đang đi ngược chiều lệnh ${g.dir > 0 ? 'LONG' : 'SHORT'} này. Nhóm Coin AI & Altcoin có hệ số Beta cao dễ bị quét SL nếu đánh ngược BTC.</div>`
+    const trapBanner = g.exh
+      ? `<div class="mt-2.5 p-2 rounded-xl bg-rose-500/10 border border-rose-500/40 text-[11px] text-rose-300 font-semibold">🛑 CẢNH BÁO CHỐNG BẪY (ANTI-TRAP): Giá đã chạy quá xa EMA20 (${Math.abs(g.stretchAtr).toFixed(1)} ATR) hoặc sát đáy/đỉnh 24H. Không vào lệnh Market tại vùng kiệt sức để tránh bị giật ngược quét SL — chỉ kê Limit chờ giá hồi về L1 (${f(g.e1)}).</div>`
       : '';
-    h += `${btcBanner}<div class="mt-3 text-xs ${cl} font-bold">${{
-      enter: 'Giá đang ở vùng Limit 1: có thể vào Limit 1, Limit 2 chia 50/50. Chốt 50% tại TP1 rồi dời SL về giá vào.',
-      wait: g.exh ? 'Giá đã quá bán/quá mua hoặc sát đáy–đỉnh 24H: không đuổi lệnh, chỉ đặt Limit chờ hồi về vùng.' : 'Chưa vào thị trường. Chỉ đặt Limit chờ giá hồi về vùng hội tụ.',
+    const btcBanner = g.btcConflict
+      ? `<div class="mt-2 p-2 rounded-xl bg-amber-500/10 border border-amber-500/40 text-[11px] text-amber-300 font-semibold">⚠ CẢNH BÁO ĐỒNG BỘ BTC: Sóng chủ BTC (4H & 1H) đang đi ngược chiều lệnh ${g.dir > 0 ? 'LONG' : 'SHORT'} này.</div>`
+      : '';
+    h += `${trapBanner}${btcBanner}<div class="mt-3 text-xs ${cl} font-bold">${{
+      enter: 'Giá đã hồi về vùng hội tụ Limit 1 và có tín hiệu xác nhận: có thể chia 50/50 tại L1 & L2. Chốt 50% tại TP1 rồi dời SL về Entry.',
+      wait: 'Không vào Market giữa sóng! Kê sẵn lệnh Limit tại L1 & L2 để đón nhịp hồi kỹ thuật.',
       ct: 'Ngược xu hướng khung lớn: không khuyến nghị vào lệnh, kế hoạch dưới đây chỉ để tham khảo.'
     }[g.status] || ''}</div>
     <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-2">
-     ${box('Limit 1', f(g.e1), 'text-sky-300', g.t1.join(' + '))}
-     ${box('Limit 2', f(g.e2), 'text-indigo-300', g.t2.join(' + '))}
-     ${box('Cắt lỗ', f(g.sl), 'text-rose-300', 'sau swing vô hiệu + ATR')}
+     ${box('Limit 1 (Pullback)', f(g.e1), 'text-sky-300', g.t1.join(' + '))}
+     ${box('Limit 2 (DCA)', f(g.e2), 'text-indigo-300', g.t2.join(' + '))}
+     ${box('Cắt lỗ (SL)', f(g.sl), 'text-rose-300', 'sau swing vô hiệu + ATR')}
      ${box('Chốt lời 1', f(g.tp1), 'text-emerald-300', 'R:R 1:' + g.rr1.toFixed(1) + (g.s1 ? ' • cản cấu trúc' : ''))}
      ${box('Chốt lời 2', f(g.tp2), 'text-emerald-300', 'R:R 1:' + g.rr2.toFixed(1) + (g.s2 ? ' • cản cấu trúc' : ''))}
     </div>
@@ -857,11 +934,11 @@ function renderSig(g) {
      ${box('Chất lượng điểm vào', 'Hạng ' + g.grade, g.grade === 'A' ? 'text-emerald-300' : g.grade === 'B' ? 'text-amber-300' : 'text-slate-400', 'hội tụ ' + g.w1.toFixed(1) + ' điểm')}
      ${box('SL từ TB Entry', g.slPct.toFixed(2) + '%', g.slPct > 15 ? 'text-amber-300' : '')}
      ${box('Đòn bẩy gợi ý', 'x' + g.lev, 'text-amber-300')}
-     ${box('RSI(14) / ADX', `${g.rsi.toFixed(1)} / ${g.adx.toFixed(0)}`)}
+     ${box('Độ giãn EMA20', `${g.stretchAtr >= 0 ? '+' : ''}${g.stretchAtr.toFixed(2)} ATR`, Math.abs(g.stretchAtr) > 1.5 ? 'text-rose-300' : 'text-emerald-300')}
     </div>
-    <p class="text-[11px] mt-2 ${g.near ? 'text-amber-300' : 'text-slate-400'}">${g.near ? 'Giá đang sát vùng Limit 1 – lệnh có thể khớp ngay.' : 'Limit 1 cách giá ' + g.d1.toFixed(2) + '%, chờ giá hồi về vùng hội tụ.'}</p>`;
+    <p class="text-[11px] mt-2 ${g.near ? 'text-amber-300' : 'text-slate-400'}">${g.near ? 'Giá đang sát vùng Limit 1.' : 'Limit 1 cách giá ' + g.d1.toFixed(2) + '%, kiên nhẫn chờ giá hồi về vùng hội tụ.'}</p>`;
   } else {
-    h += `<p class="text-xs text-slate-400 mt-3">${g.bad ? 'Biến động khung này quá lớn nên vùng SL/TP tính ra không hợp lệ. Hãy dùng khung nhỏ hơn để vào lệnh.' : 'Chưa đủ đồng thuận để vào lệnh (cần |điểm| ≥ 26).'} Theo dõi hỗ trợ <b class="mono text-emerald-300">${f(g.sup)}</b> • kháng cự <b class="mono text-rose-300">${f(g.res)}</b>.</p>`;
+    h += `<p class="text-xs text-slate-400 mt-3">${g.bad ? 'Biến động khung này quá lớn nên vùng SL/TP tính ra không hợp lệ. Hãy dùng khung nhỏ hơn để vào lệnh.' : 'Chưa đủ đồng thuận để vào lệnh (cần |điểm| ≥ 28 và không nằm trong vùng bẫy quá giãn).'} Theo dõi hỗ trợ <b class="mono text-emerald-300">${f(g.sup)}</b> • kháng cự <b class="mono text-rose-300">${f(g.res)}</b>.</p>`;
   }
   el.innerHTML = h;
 }
@@ -895,7 +972,7 @@ function renderDeriv(g) {
   const el = $('derivBox'), D = S.data[S.coin.id]; if (!D) { el.innerHTML = ''; return; }
   const d = D.dv || {}, k = D.tk || {}, c = S.coin, w = x => x ? `${fp(x.p, c.dec)} (${cmp(x.u)})` : '--';
   const fr = k.fr;
-  el.innerHTML = `<div class="text-[11px] font-bold text-slate-400 uppercase mb-2">Dữ liệu phái sinh (BingX + Coinglass)</div>
+  el.innerHTML = `<div class="text-[11px] font-bold text-slate-400 uppercase mb-2">Dữ liệu phái sinh (BingX + Binance + Coinglass)</div>
   <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
    ${box('Funding', fr == null ? '--' : (fr * 100).toFixed(4) + '%', fr > 0 ? 'text-amber-300' : 'text-sky-300')}
    ${box('OI thay đổi gần đây', pc(d.oi), d.oi > 0 ? 'text-emerald-300' : 'text-rose-300')}
@@ -927,7 +1004,6 @@ function draw(g) {
     const P = cur.c, up = P >= cur.o, pcol = up ? '#10b981' : '#ef4444';
     const lv = g && g.dir ? [[g.e1, '#38bdf8', 'L1'], [g.e2, '#818cf8', 'L2'], [g.sl, '#f43f5e', 'SL'], [g.tp1, '#10b981', 'TP1'], [g.tp2, '#10b981', 'TP2']] : [];
 
-    // Bao gồm cả g.sup và g.res vào khung biên độ Y để đường HT và KC luôn hiển thị đúng giá trị thật
     let mn = Math.min(...ks.map(v => v.l)), mx = Math.max(...ks.map(v => v.h));
     if (g) {
       if (g.sup && isFinite(g.sup)) mn = Math.min(mn, g.sup);
