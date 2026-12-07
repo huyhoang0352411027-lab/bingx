@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>BingX × Coinglass — Tín Hiệu Futures & Vàng v9.5</title>
+<title>BingX × Coinglass — Tín Hiệu Futures & Vàng v9.6</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <style>
 body{background:#060a13;color:#f1f5f9;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
@@ -22,7 +22,7 @@ input:focus{border-color:#38bdf8}
   <div>
    <h1 class="font-extrabold text-sm flex items-center gap-1.5 flex-wrap">
     BingX × Coinglass — Tín Hiệu Futures & Vàng
-    <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 mono">v9.5 AI-GUARD</span>
+    <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 mono">v9.6 SYNC-PRO</span>
     <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 mono">XAUUSDT</span>
    </h1>
    <p id="status" class="text-[11px] text-slate-400">Đang khởi tạo kết nối...</p>
@@ -83,12 +83,12 @@ input:focus{border-color:#38bdf8}
  <section id="derivBox" class="card p-3.5 text-xs"></section>
 
  <p class="text-[10px] text-slate-500 px-1 leading-relaxed">
-  Tín hiệu được tính tự động từ xu hướng EMA, RSI, ADX, hành động giá SMC, đồng bộ sóng chủ BTC (cho nhóm AI & Altcoin), sổ lệnh, dòng tiền taker, funding, OI, Long/Short và thanh lý. Chỉ mang tính tham khảo, luôn đặt SL ngay khi vào lệnh.
+  Tín hiệu đồng bộ trực tiếp hành động giá Real-time, EMA, RSI, ADX, cấu trúc SMC, Sóng chủ BTC và dòng tiền phái sinh. Đường Hỗ trợ (HT) và Kháng cự (KC) trên biểu đồ đồng bộ 1:1 với bảng thông số kỹ thuật.
  </p>
 </main>
 
 <script>
-// ==================== 1. CẤU HÌNH DANH SÁCH 18 MÃ (VÀNG + TOP + NHÓM AI BINGX) ====================
+// ==================== 1. CẤU HÌNH DANH SÁCH 18 MÃ ====================
 const COINS = [
   { id: 'XAU', sym: 'XAUUSDT', bxSym: 'XAU-USDT', dec: 2, isGold: true, label: 'VÀNG' },
   { id: 'BTC', sym: 'BTCUSDT', bxSym: 'BTC-USDT', dec: 2 },
@@ -101,7 +101,6 @@ const COINS = [
   { id: 'AVAX', sym: 'AVAXUSDT', bxSym: 'AVAX-USDT', dec: 3 },
   { id: 'LINK', sym: 'LINKUSDT', bxSym: 'LINK-USDT', dec: 3 },
   { id: 'PEPE', sym: '1000PEPEUSDT', bxSym: '1000PEPE-USDT', dec: 6 },
-  // Nhóm Coin Công Nghệ AI trên BingX Futures
   { id: 'TAO', sym: 'TAOUSDT', bxSym: 'TAO-USDT', dec: 2, isAI: true, label: 'AI' },
   { id: 'RENDER', sym: 'RENDERUSDT', bxSym: 'RENDER-USDT', dec: 3, isAI: true, label: 'AI' },
   { id: 'FET', sym: 'FETUSDT', bxSym: 'FET-USDT', dec: 4, isAI: true, label: 'AI' },
@@ -130,7 +129,7 @@ const ST = {
 };
 
 const S = {
-  coin: COINS.find(c => c.id === ST.get('coin')) || COINS[0],
+  coin: COINS.find(c => c.id === ST.get('coin')) || COINS[1],
   tf: TFS.includes(ST.get('tf')) ? ST.get('tf') : '15m',
   cat: ST.get('cat') || 'ALL',
   data: {},
@@ -174,7 +173,6 @@ async function kl(c, iv, n = 200) {
       return d.map(k => ({ t: +k.time, o: +k.open, h: +k.high, l: +k.low, c: +k.close, v: +k.volume })).sort((a, b) => a.t - b.t);
     }
   } catch (e) {}
-  // Fallback siêu tốc từ Binance Futures (bao gồm XAUUSDT chuẩn, không dùng PAXG)
   const d = await jf(`https://fapi.binance.com/fapi/v1/klines?symbol=${c.sym}&interval=${iv}&limit=${n}`, 4000);
   if (!S.src) S.src = 'BingX × Binance Feed';
   return d.map(k => ({ t: k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] }));
@@ -285,7 +283,6 @@ async function derivs(c) {
   return o;
 }
 
-// Tự động tổng hợp nến 1M từ 1d/1w nếu mã mới niêm yết ít nến tháng
 function synthesizeMonthly(o) {
   const src = (o.k['1d'] && o.k['1d'].length) ? o.k['1d'] : o.k['1w'];
   if (!src || !src.length) return;
@@ -472,91 +469,111 @@ function swings(k, n = 3) {
   return { H, L };
 }
 
-// ==================== 4. ENGINE CHẤM ĐIỂM & ĐỒNG BỘ BTC ====================
+// ==================== 4. ENGINE CHẤM ĐIỂM & ĐỒNG BỘ 1:1 VỚI BIỂU ĐỒ ====================
 function calc(c, tf) {
   try {
     const D = S.data[c.id];
     if (!D || !D.k['4h'] || !D.k['1h'] || !D.k['15m'] || !D.k[tf]) return null;
+    const rawK = D.k[tf];
+    const hi = tf === '1w' || tf === '1M', dly = tf === '1d';
+    const minReq = tf === '1M' ? 3 : hi ? 15 : 40;
+    if (rawK.length < minReq) return null;
+
+    const dd = D.dv || {}, P = D.tk ? D.tk.price : rawK.at(-1).c, fr = D.tk ? D.tk.fr : null;
+
+    // 1. Đọc xu hướng đa khung (bao gồm cả giá Real-time đang chạy để không bị trễ nhịp bứt phá trong ngày)
     const FS = FR[tf], tr = {}, rs = {};
     for (const t of ALLF) {
       const a = D.k[t];
       if (!a || a.length < 4) { tr[t] = 0; rs[t] = 50; continue; }
-      const q = a.length > 5 ? a.slice(0, -1).map(x => x.c) : a.map(x => x.c);
+      const q = a.map((x, idx) => idx === a.length - 1 ? P : x.c);
       const x1 = ema(q, Math.min(20, q.length)).at(-1);
       const x2 = ema(q, Math.min(50, q.length)).at(-1);
       const l = q.at(-1);
-      tr[t] = l > x1 && x1 >= x2 ? 1 : l < x1 && x1 <= x2 ? -1 : 0;
+      tr[t] = (l > x1 && x1 >= x2) ? 1 : (l < x1 && x1 <= x2) ? -1 : (l > x1 && l > x2) ? 0.8 : (l < x1 && l < x2) ? -0.8 : 0;
       rs[t] = rsiS(q, Math.min(14, q.length - 1)).at(-1);
     }
 
-    const hi = tf === '1w' || tf === '1M', dly = tf === '1d';
-    const rawK = D.k[tf];
-    const minReq = tf === '1M' ? 3 : hi ? 15 : 40;
-    if (rawK.length < minReq) return null;
-    const cc = rawK.length > 6 ? rawK.slice(0, -1) : rawK.slice();
+    // Chuỗi nến đầy đủ có cập nhật giá live cho cây nến cuối + chuỗi nến đã đóng để đọc Swing
+    const liveAll = rawK.map((x, idx) => idx === rawK.length - 1 ? { ...x, c: P, h: Math.max(x.h, P), l: Math.min(x.l, P) } : x);
+    const closed = rawK.length > 6 ? rawK.slice(0, -1) : rawK.slice();
 
-    const cl = cc.map(x => x.c);
+    const cl = liveAll.map(x => x.c);
     const e20 = ema(cl, Math.min(20, cl.length));
     const e50 = ema(cl, Math.min(50, cl.length));
-    const at = atr(cc, Math.min(14, cc.length - 1));
-    const adx = calcADX(cc, Math.min(14, Math.floor(cc.length / 2)));
+    const at = atr(liveAll, Math.min(14, liveAll.length - 1));
+    const adx = calcADX(liveAll, Math.min(14, Math.floor(liveAll.length / 2)));
     const rsA = rsiS(cl, Math.min(14, cl.length - 1));
-    const r = rsA.at(-1), dv = div(cc, rsA);
+    const r = rsA.at(-1), dv = div(liveAll, rsA);
 
     let vwv;
     if (hi || dly) {
       let pv = 0, vv = 0;
-      cc.slice(-20).forEach(k => { const v = k.v || 1; pv += (k.h + k.l + k.c) / 3 * v; vv += v; });
+      liveAll.slice(-20).forEach(k => { const v = k.v || 1; pv += (k.h + k.l + k.c) / 3 * v; vv += v; });
       vwv = pv / (vv || 1);
     } else {
-      vwv = vwap(cc).at(-1);
+      vwv = vwap(liveAll).at(-1);
     }
 
-    const dd = D.dv || {}, P = D.tk ? D.tk.price : rawK.at(-1).c, fr = D.tk ? D.tk.fr : null;
-    let s = (tr[FS[0]] || 0) * 25 + (tr[FS[1]] || 0) * 20 + (tr[FS[2]] || 0) * 8 + (hi || dly ? 0 : (tr['1w'] || 0) * 6 + (tr['1d'] || 0) * 8);
+    let s = (tr[FS[0]] || 0) * 24 + (tr[FS[1]] || 0) * 20 + (tr[FS[2]] || 0) * 10 + (hi || dly ? 0 : (tr['1w'] || 0) * 6 + (tr['1d'] || 0) * 8);
     const n = [];
-    const last = cc.at(-1), look = cc.slice(-17, -1);
+    const liveCandle = liveAll.at(-1), lastClosed = closed.at(-1), look = closed.slice(-16);
 
+    // Bắt nhịp bứt phá Real-time (giá live hoặc nến vừa đóng vượt đỉnh/thủng đáy)
     if (look.length) {
-      if (last.c > Math.max(...look.map(x => x.h))) { s += 12; n.push('phá đỉnh'); }
-      else if (last.c < Math.min(...look.map(x => x.l))) { s -= 12; n.push('thủng đáy'); }
+      const hi16 = Math.max(...look.map(x => x.h)), lo16 = Math.min(...look.map(x => x.l));
+      if (P > hi16 || lastClosed.c > hi16) { s += 14; n.push('phá đỉnh 16 nến'); }
+      else if (P < lo16 || lastClosed.c < lo16) { s -= 14; n.push('thủng đáy 16 nến'); }
     }
+
+    // Xung lực nến đang chạy & biến động 24H mạnh
+    const liveMove = (P - liveCandle.o) / (at || 1);
+    if (liveMove > 0.7) { s += 8; n.push('xung lực nến Live tăng mạnh'); }
+    else if (liveMove < -0.7) { s -= 8; n.push('xung lực nến Live giảm mạnh'); }
+
+    if (!hi && D.tk && Math.abs(D.tk.chg) >= 4.0) {
+      const chgDir = D.tk.chg > 0 ? 1 : -1;
+      s += chgDir * 8;
+      n.push(`sóng 24H mạnh (${D.tk.chg > 0 ? '+' : ''}${D.tk.chg.toFixed(1)}%)`);
+    }
+
     if (dv > 0) { s += 10; n.push('phân kỳ RSI tăng'); }
     if (dv < 0) { s -= 10; n.push('phân kỳ RSI giảm'); }
-    const [pd, pn] = pat(cc);
+    const [pd, pn] = pat(closed);
     if (pd) { s += pd * 6; n.push(pn); }
 
-    const { H: Hs, L: Ls } = swings(cc, cc.length < 25 ? 1 : hi ? 2 : 3);
+    // Đọc cấu trúc Swing trên chuỗi nến đã đóng (nguồn duy nhất cho cả HT/KC)
+    const { H: Hs, L: Ls } = swings(closed, closed.length < 25 ? 1 : hi ? 2 : 3);
     let st = 0, stTxt = 'Chưa đủ swing để đọc cấu trúc';
     if (Hs.length > 1 && Ls.length > 1) {
       const h1 = Hs.at(-1).p, h0 = Hs.at(-2).p, l1 = Ls.at(-1).p, l0 = Ls.at(-2).p;
       if (h1 > h0 && l1 > l0) { st = 1; stTxt = 'Đỉnh cao dần + đáy cao dần (HH-HL)'; }
       else if (h1 < h0 && l1 < l0) { st = -1; stTxt = 'Đỉnh thấp dần + đáy thấp dần (LH-LL)'; }
       else stTxt = 'Đi ngang / đang chuyển pha';
-      if (st < 0 && last.c > h1) { s += 8; n.push('CHoCH tăng (phá đỉnh LH)'); }
-      if (st > 0 && last.c < l1) { s -= 8; n.push('CHoCH giảm (thủng đáy HL)'); }
+      if (st < 0 && P > h1) { s += 10; n.push('CHoCH tăng (phá đỉnh LH)'); }
+      if (st > 0 && P < l1) { s -= 10; n.push('CHoCH giảm (thủng đáy HL)'); }
     }
     s += st * 14;
     if (st) n.push(st > 0 ? 'cấu trúc HH-HL' : 'cấu trúc LH-LL');
 
     const e200 = cl.length >= 150 ? ema(cl, 200).at(-1) : null;
-    if (e200) s += last.c > e200 ? 4 : -4;
+    if (e200) s += P > e200 ? 4 : -4;
 
-    const avgV = cc.slice(-21, -1).reduce((a, x) => a + x.v, 0) / Math.max(1, Math.min(20, cc.length - 1)) || 1;
-    const vr = last.v / avgV;
-    if (vr > 1.5 && last.c !== last.o) {
-      const vd = last.c > last.o ? 1 : -1;
+    const avgV = closed.slice(-20).reduce((a, x) => a + x.v, 0) / Math.max(1, Math.min(20, closed.length)) || 1;
+    const vr = lastClosed.v / avgV;
+    if (vr > 1.5 && lastClosed.c !== lastClosed.o) {
+      const vd = lastClosed.c > lastClosed.o ? 1 : -1;
       s += vd * 5;
       n.push('volume xác nhận ' + (vd > 0 ? 'mua' : 'bán'));
     }
 
     if (adx < 17) {
-      s = Math.round(s * 0.8);
+      s = Math.round(s * 0.82);
       n.push(`ADX thấp (${adx.toFixed(0)} - Sideway)`);
     }
 
-    if (s > 0 && r > 70) { s -= 12; n.push('RSI quá mua'); }
-    if (s < 0 && r < 30) { s += 12; n.push('RSI quá bán'); }
+    if (s > 0 && r > 74) { s -= 10; n.push('RSI quá mua'); }
+    if (s < 0 && r < 26) { s += 10; n.push('RSI quá bán'); }
 
     const dir0 = Math.sign(s);
     if (fr != null && !isNaN(fr)) {
@@ -565,7 +582,7 @@ function calc(c, tf) {
     }
     if (dd.imb != null) s += Math.round(dd.imb * 5);
     if (dd.flow != null) {
-      s += Math.round(dd.flow * 4);
+      s += Math.round(dd.flow * 5);
       if (Math.abs(dd.flow) > 0.2) n.push(dd.flow > 0 ? 'taker mua áp đảo' : 'taker bán áp đảo');
     }
     if (dd.oi != null && dir0) {
@@ -584,7 +601,7 @@ function calc(c, tf) {
       if (uh >= 12 && uh <= 20) n.push('Phiên Âu-Mỹ (Vàng thanh khoản cao)');
     }
 
-    // Bộ lọc đồng bộ sóng chủ BTC (BTC Regime Guard) cho nhóm Coin AI & Altcoin
+    // Đồng bộ sóng chủ BTC cho nhóm AI & Altcoin
     let btcConflict = false;
     if (!c.isGold && c.id !== 'BTC') {
       const btcD = S.data['BTC'];
@@ -611,22 +628,28 @@ function calc(c, tf) {
     }
 
     const sg = Math.sign(s);
-    if (!hi && tr['1w'] && sg) n.push(tr['1w'] === sg ? 'thuận bias tuần' : '⚠ ngược bias tuần');
+    if (!hi && tr['1w'] && sg) n.push(Math.sign(tr['1w']) === sg ? 'thuận bias tuần' : '⚠ ngược bias tuần');
 
     const score = Math.max(-100, Math.min(100, Math.round(s)));
-    const dir = score >= 30 ? 1 : score <= -30 ? -1 : 0;
-    const sH = Math.max(...cc.slice(-24).map(x => x.h)), sL = Math.min(...cc.slice(-24).map(x => x.l));
+    const dir = score >= 26 ? 1 : score <= -26 ? -1 : 0;
+
+    // Nguồn duy nhất cho Hỗ trợ (sup) & Kháng cự (res) hiển thị đồng bộ trên cả Chart và Bảng kỹ thuật
+    const visN = Math.min(80, liveAll.length);
+    const visSlice = liveAll.slice(-visN);
+    const visH = Math.max(...visSlice.map(x => x.h)), visL = Math.min(...visSlice.map(x => x.l));
+    const supSwing = Ls.filter(x => x.p < P).at(-1);
+    const resSwing = Hs.filter(x => x.p > P).at(-1);
+    const sup = supSwing ? supSwing.p : visL;
+    const res = resSwing ? resSwing.p : visH;
+
     const g = {
       c, tf, score, dir, notes: n, price: P, rsi: r, atr: at, adx, btcConflict,
-      tr, rs, e20: e20.at(-1), e50: e50.at(-1), vw: vwv, sH, sL, fr, st, stTxt, e200, vr
+      tr, rs, e20: e20.at(-1), e50: e50.at(-1), vw: vwv, sH: visH, sL: visL,
+      sup, res, fr, st, stTxt, e200, vr
     };
 
-    const sup = Ls.filter(x => x.p < P).at(-1), res = Hs.filter(x => x.p > P).at(-1);
-    g.sup = sup ? sup.p : sL;
-    g.res = res ? res.p : sH;
-
     if (dir) {
-      const k60 = cc.slice(-60), lH = Math.max(...k60.map(x => x.h)), lL = Math.min(...k60.map(x => x.l));
+      const k60 = liveAll.slice(-60), lH = Math.max(...k60.map(x => x.h)), lL = Math.min(...k60.map(x => x.l));
       const fb = ratio => dir > 0 ? lH - (lH - lL) * ratio : lL + (lH - lL) * ratio;
       const C = [
         [g.e20, 1, 'EMA20'], [g.vw, 1, 'VWAP'], [g.e50, 1.5, 'EMA50'], [e200, 1, 'EMA200'],
@@ -648,8 +671,8 @@ function calc(c, tf) {
       const w = dir > 0 ? dd.bw : dd.aw;
       if (w) C.push([w.p, 2, 'tường thanh khoản']);
 
-      for (let i = Math.max(1, cc.length - 40); i < cc.length - 2; i++) {
-        const a = cc[i], b = cc[i + 1], z = cc[i - 1];
+      for (let i = Math.max(1, closed.length - 40); i < closed.length - 1; i++) {
+        const a = closed[i], b = closed[i + 1], z = closed[i - 1];
         if (dir > 0 && a.c < a.o && b.c > a.h) C.push([(a.o + a.l) / 2, 2.5, 'Order Block']);
         if (dir < 0 && a.c > a.o && b.c < a.l) C.push([(a.o + a.h) / 2, 2.5, 'Order Block']);
         if (dir > 0 && b.l > z.h) C.push([(b.l + z.h) / 2, 2, 'FVG']);
@@ -684,13 +707,13 @@ function calc(c, tf) {
 
       const sw2 = dir > 0 ? Ls.filter(x => x.p < e2).at(-1) : Hs.filter(x => x.p > e2).at(-1);
       let sl = dir > 0
-        ? Math.min(sw2 ? sw2.p : sL, e2 - 0.6 * at) - 0.3 * at
-        : Math.max(sw2 ? sw2.p : sH, e2 + 0.6 * at) + 0.3 * at;
+        ? Math.min(sw2 ? sw2.p : visL, e2 - 0.6 * at) - 0.3 * at
+        : Math.max(sw2 ? sw2.p : visH, e2 + 0.6 * at) + 0.3 * at;
       const cap = hi ? Math.min(3.5 * at, e2 * 0.35) : Math.min(2.5 * at, e2 * 0.2);
       sl = dir > 0 ? Math.max(sl, e2 - cap) : Math.min(sl, e2 + cap);
 
       const avg = (e1 + e2) / 2, rk = Math.abs(avg - sl), R = x => dir * (x - avg) / (rk || 1);
-      const tgt = [...(dir > 0 ? Hs : Ls).map(x => x.p), ...HT, dir > 0 ? sH : sL, dir > 0 ? dd.aw && dd.aw.p : dd.bw && dd.bw.p]
+      const tgt = [...(dir > 0 ? Hs : Ls).map(x => x.p), ...HT, dir > 0 ? visH : visL, dir > 0 ? dd.aw && dd.aw.p : dd.bw && dd.bw.p]
         .filter(x => x && dir * (x - avg) > 0).sort((a, b) => dir * (a - b));
       const cp = p => dir > 0 ? p : Math.max(p, avg * 0.1);
       const a1 = tgt.find(x => R(x) >= 1.3 && R(x) <= 3), tp1 = a1 || cp(avg + dir * rk * 1.5);
@@ -699,7 +722,7 @@ function calc(c, tf) {
       Object.assign(g, {
         e1, e2, sl, avg, tp1, tp2, rr1: R(tp1), rr2: R(tp2), s1: !!a1, s2: !!a2, slPct: rk / avg * 100,
         t1: z1 ? z1.tags : ['EMA20/VWAP'], t2: z2 ? z2.tags : ['dự phòng −0.8 ATR'], w1: z1 ? z1.w : 0, w2: z2 ? z2.w : 0,
-        d1: Math.abs(P - e1) / P * 100, near: Math.abs(P - e1) < 0.25 * at
+        d1: Math.abs(P - e1) / P * 100, near: Math.abs(P - e1) < 0.28 * at
       });
       g.grade = g.w1 >= 5 ? 'A' : g.w1 >= 3.5 ? 'B' : 'C';
       g.lev = Math.max(1, Math.min(c.isGold ? 20 : 10, Math.floor(30 / g.slPct)));
@@ -710,14 +733,14 @@ function calc(c, tf) {
 
     g.status = 'none';
     if (g.dir) {
-      const ct = tr[FS[0]] === -g.dir || (!hi && !dly && tr['1d'] === -g.dir);
-      const ext = Math.sign(P - g.e20) === g.dir && Math.abs(P - g.e20) / (at || 1) > 2.2;
+      const ct = Math.sign(tr[FS[0]]) === -g.dir || (!hi && !dly && Math.sign(tr['1d']) === -g.dir);
+      const ext = Math.sign(P - g.e20) === g.dir && Math.abs(P - g.e20) / (at || 1) > 2.3;
       const nr = !hi && !dly && D.tk, lo24 = nr ? D.tk.lo : 0, hi24 = nr ? D.tk.hi : 0;
-      const exh = (g.dir < 0 && (r < 32 || (lo24 > 0 && P - lo24 < 0.8 * at))) || (g.dir > 0 && (r > 68 || (hi24 > 0 && hi24 - P < 0.8 * at)));
+      const exh = (g.dir < 0 && (r < 28 || (lo24 > 0 && P - lo24 < 0.7 * at))) || (g.dir > 0 && (r > 72 || (hi24 > 0 && hi24 - P < 0.7 * at)));
       if (ct) n.push('⚠ ngược xu hướng khung lớn');
       if (ext) n.push('giá chạy xa EMA20, không đuổi lệnh');
       if (exh) { g.exh = 1; n.push(g.dir < 0 ? '⚠ quá bán / sát đáy 24H: không bán đuổi' : '⚠ quá mua / sát đỉnh 24H: không mua đuổi'); }
-      g.status = ct ? 'ct' : (Math.abs(score) >= 45 && g.grade !== 'C' && !ext && !exh && g.near && !g.btcConflict) ? 'enter' : 'wait';
+      g.status = ct ? 'ct' : (Math.abs(score) >= 42 && g.grade !== 'C' && !ext && !exh && g.near && !g.btcConflict) ? 'enter' : 'wait';
     }
     return g;
   } catch (e) {
@@ -838,7 +861,7 @@ function renderSig(g) {
     </div>
     <p class="text-[11px] mt-2 ${g.near ? 'text-amber-300' : 'text-slate-400'}">${g.near ? 'Giá đang sát vùng Limit 1 – lệnh có thể khớp ngay.' : 'Limit 1 cách giá ' + g.d1.toFixed(2) + '%, chờ giá hồi về vùng hội tụ.'}</p>`;
   } else {
-    h += `<p class="text-xs text-slate-400 mt-3">${g.bad ? 'Biến động khung này quá lớn nên vùng SL/TP tính ra không hợp lệ. Hãy dùng khung nhỏ hơn để vào lệnh.' : 'Chưa đủ đồng thuận để vào lệnh (cần |điểm| ≥ 30).'} Theo dõi biên 24 nến: hỗ trợ <b class="mono text-emerald-300">${f(g.sL)}</b> • kháng cự <b class="mono text-rose-300">${f(g.sH)}</b>.</p>`;
+    h += `<p class="text-xs text-slate-400 mt-3">${g.bad ? 'Biến động khung này quá lớn nên vùng SL/TP tính ra không hợp lệ. Hãy dùng khung nhỏ hơn để vào lệnh.' : 'Chưa đủ đồng thuận để vào lệnh (cần |điểm| ≥ 26).'} Theo dõi hỗ trợ <b class="mono text-emerald-300">${f(g.sup)}</b> • kháng cự <b class="mono text-rose-300">${f(g.res)}</b>.</p>`;
   }
   el.innerHTML = h;
 }
@@ -849,8 +872,8 @@ function renderTA(g) {
   el.innerHTML = `<div class="text-[11px] font-bold text-slate-400 uppercase mb-2">Phân tích kỹ thuật (khung ${g.tf.toUpperCase()})</div>
   <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
    ${box('Cấu trúc thị trường', g.stTxt, g.st > 0 ? 'text-emerald-300' : g.st < 0 ? 'text-rose-300' : 'text-amber-300')}
-   ${box('Hỗ trợ swing gần nhất', f(g.sup), 'text-emerald-300')}
-   ${box('Kháng cự swing gần nhất', f(g.res), 'text-rose-300')}
+   ${box('Hỗ trợ swing gần nhất', f(g.sup), 'text-emerald-300', 'Đồng bộ đường HT trên chart')}
+   ${box('Kháng cự swing gần nhất', f(g.res), 'text-rose-300', 'Đồng bộ đường KC trên chart')}
    ${g.e200 ? box('Vị trí so EMA200', up ? 'Trên EMA200' : 'Dưới EMA200', up ? 'text-emerald-300' : 'text-rose-300', f(g.e200)) : box('EMA200', 'Chưa đủ 150 nến', '', 'dùng EMA50 làm trục')}
    ${box('Volume nến vừa đóng', 'x' + g.vr.toFixed(2), g.vr > 1.5 ? 'text-amber-300' : '', g.vr > 1.5 ? 'Đột biến so với TB20' : 'So với trung bình 20 nến')}
    ${box('ATR(14) & ADX', `${f(g.atr)} • ADX ${g.adx.toFixed(0)}`, '', (g.atr / g.price * 100).toFixed(2) + '% giá')}
@@ -860,7 +883,7 @@ function renderTA(g) {
 function renderMtf(g) {
   const el = $('mtfBox'); if (!g) { el.innerHTML = ''; return; }
   const T = v => v > 0 ? ['TĂNG', 'text-emerald-400'] : v < 0 ? ['GIẢM', 'text-rose-400'] : ['NGANG', 'text-amber-400'], F = FR[g.tf], U = x => x.toUpperCase();
-  const cons = g.tr[F[0]] && g.tr[F[0]] === g.tr[F[1]] ? (g.tr[F[0]] > 0 ? 'ĐỒNG THUẬN TĂNG ' : 'ĐỒNG THUẬN GIẢM ') + U(F[0]) + '+' + U(F[1]) : 'PHÂN HÓA / CHỜ';
+  const cons = Math.sign(g.tr[F[0]]) && Math.sign(g.tr[F[0]]) === Math.sign(g.tr[F[1]]) ? (g.tr[F[0]] > 0 ? 'ĐỒNG THUẬN TĂNG ' : 'ĐỒNG THUẬN GIẢM ') + U(F[0]) + '+' + U(F[1]) : 'PHÂN HÓA / CHỜ';
   el.innerHTML = `<div class="flex justify-between items-center mb-2"><span class="text-[11px] font-bold text-slate-400 uppercase">Xu hướng & RSI đa khung</span><span class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-800">${cons}</span></div>
   <div class="grid grid-cols-6 gap-1 text-center">${ALLF.map(t => {
     const x = T(g.tr[t]);
@@ -887,7 +910,7 @@ function renderDeriv(g) {
   <p class="text-[10px] text-slate-500 mt-2">Nguồn: ${S.src || '--'}${d.src && d.src.length ? ' + ' + d.src.join(', ') : ''}${d.cg ? '' : ' • Chưa có dữ liệu Coinglass (bấm “Coinglass Key” để bật thanh lý, OI tổng hợp, L/S).'}</p>`;
 }
 
-// ==================== 6. VẼ BIỂU ĐỒ NẾN (TỐI ƯU GPU) ====================
+// ==================== 6. VẼ BIỂU ĐỒ NẾN (ĐỒNG BỘ 1:1 HT / KC) ====================
 function draw(g) {
   try {
     const cv = $('cv'), D = S.data[S.coin.id];
@@ -904,7 +927,12 @@ function draw(g) {
     const P = cur.c, up = P >= cur.o, pcol = up ? '#10b981' : '#ef4444';
     const lv = g && g.dir ? [[g.e1, '#38bdf8', 'L1'], [g.e2, '#818cf8', 'L2'], [g.sl, '#f43f5e', 'SL'], [g.tp1, '#10b981', 'TP1'], [g.tp2, '#10b981', 'TP2']] : [];
 
+    // Bao gồm cả g.sup và g.res vào khung biên độ Y để đường HT và KC luôn hiển thị đúng giá trị thật
     let mn = Math.min(...ks.map(v => v.l)), mx = Math.max(...ks.map(v => v.h));
+    if (g) {
+      if (g.sup && isFinite(g.sup)) mn = Math.min(mn, g.sup);
+      if (g.res && isFinite(g.res)) mx = Math.max(mx, g.res);
+    }
     lv.forEach(l => { mn = Math.min(mn, l[0]); mx = Math.max(mx, l[0]); });
     const sp = mx - mn || P * 0.02 || 1; mn -= sp * 0.06; mx += sp * 0.06;
 
@@ -935,14 +963,17 @@ function draw(g) {
     });
 
     const dash = (p, col, t, al) => {
-      if (p < mn || p > mx) return;
+      if (!p || p < mn || p > mx) return;
       const y = Y(p);
-      x.save(); x.setLineDash([4, 4]); x.strokeStyle = col; x.lineWidth = 1; if (al) x.globalAlpha = al;
+      x.save(); x.setLineDash([4, 4]); x.strokeStyle = col; x.lineWidth = 1.1; if (al) x.globalAlpha = al;
       x.beginPath(); x.moveTo(pl, y); x.lineTo(W - pr, y); x.stroke(); x.restore();
       x.fillStyle = col; x.fillText(t, pl + 3, y - 3);
     };
-    if (g) { dash(g.sup, '#10b981', 'HT', 0.5); dash(g.res, '#ef4444', 'KC', 0.5); }
-    lv.forEach(([p, col, t]) => dash(p, col, t));
+    if (g) {
+      dash(g.sup, '#10b981', `HT ${fp(g.sup, d)}`, 0.75);
+      dash(g.res, '#ef4444', `KC ${fp(g.res, d)}`, 0.75);
+    }
+    lv.forEach(([p, col, t]) => dash(p, col, `${t} ${fp(p, d)}`));
 
     const end = candleEnd(S.tf, cur.t);
     const rem = Math.max(0, end - Date.now()), dd = Math.floor(rem / 864e5), hh = Math.floor(rem % 864e5 / 36e5), mm = Math.floor(rem % 36e5 / 6e4), ss = Math.floor(rem % 6e4 / 1e3), z = n => String(n).padStart(2, '0');
@@ -1009,7 +1040,6 @@ async function scanAll() {
   if (scanning) return;
   scanning = true;
   try {
-    // Ưu tiên đồng bộ BTC trước tiên để làm chuẩn tham chiếu cho toàn bộ nhóm AI & Altcoin
     const btcC = COINS.find(c => c.id === 'BTC');
     if (btcC && btcC.id !== S.coin.id) {
       await load(btcC, false).catch(() => {});
@@ -1039,7 +1069,6 @@ async function refreshAll() {
   scanAll();
 }
 
-// Cập nhật giá Real-time mỗi 3 giây cho mã đang xem + đồng bộ nhịp BTC
 setInterval(async () => {
   const c = S.coin, D = S.data[c.id];
   if (!D) return;
@@ -1055,7 +1084,6 @@ setInterval(async () => {
   }
 }, 3000);
 
-// Cập nhật giá nền mỗi 12 giây cho 17 mã còn lại
 setInterval(() => {
   COINS.filter(c => c.id !== S.coin.id && S.data[c.id]).forEach(async c => {
     const t = await tick(c).catch(() => null);
@@ -1066,7 +1094,6 @@ setInterval(() => {
   });
 }, 12000);
 
-// Đồng bộ nến & phái sinh định kỳ
 setInterval(() => load(S.coin, true).then(() => render()).catch(() => {}), 25000);
 setInterval(scanAll, 120000);
 addEventListener('resize', () => draw(S.cur));
