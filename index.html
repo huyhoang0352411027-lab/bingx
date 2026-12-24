@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>BingX × Coinglass — Pro Desk v14.0</title>
+<title>BingX × Coinglass — Pro Desk v15.0</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <style>
 body{background:#060a13;color:#f1f5f9;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
@@ -22,8 +22,8 @@ input:focus{border-color:#38bdf8}
   <div>
    <h1 class="font-extrabold text-sm flex items-center gap-1.5 flex-wrap">
     BingX × Coinglass — Pro Trader Desk
-    <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 mono">v14.0 PRO DESK</span>
-    <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 mono">XAU • AI • BNB MEME</span>
+    <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 mono">v15.0 MOMENTUM PRO</span>
+    <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 mono">XAU • AI • BNB • UPBIT</span>
    </h1>
    <p id="status" class="text-[11px] text-slate-400">Đang khởi tạo luồng dữ liệu thị trường...</p>
   </div>
@@ -51,10 +51,10 @@ input:focus{border-color:#38bdf8}
 </div>
 
 <main class="max-w-6xl mx-auto px-3 pt-3 space-y-3">
- <!-- RADAR QUÉT 26 MÃ + SÓNG CHỦ BTC -->
+ <!-- RADAR QUÉT 33 MÃ + SÓNG CHỦ BTC -->
  <section class="card p-2.5">
   <div class="flex items-center justify-between gap-2 flex-wrap mb-1.5">
-   <div id="scanTitle" class="text-[11px] font-bold text-slate-400">RADAR QUÉT 26 MÃ (Vàng • Top • AI • Meme BNB Alpha BingX)</div>
+   <div id="scanTitle" class="text-[11px] font-bold text-slate-400">RADAR QUÉT 33 MÃ (Vàng • Top • AI • Meme BNB • Upbit)</div>
    <div id="catFilter" class="flex gap-1 bg-slate-900 p-0.5 rounded-lg text-[10px] font-bold flex-wrap"></div>
   </div>
   <div id="btcBar" class="mb-2 px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between flex-wrap gap-2 text-[11px]"></div>
@@ -75,12 +75,12 @@ input:focus{border-color:#38bdf8}
  </section>
 
  <!-- TÍN HIỆU VÀO LỆNH & NHẬN ĐỊNH TRADER CHUYÊN NGHIỆP -->
-<section id="sigBox" class="card p-3.5 text-sm text-slate-400">Đang phân tích cấu trúc thị trường...</section>
+ <section id="sigBox" class="card p-3.5 text-sm text-slate-400">Đang phân tích cấu trúc thị trường...</section>
 
-<!-- CHECKLIST KỶ LUẬT & XUNG LỰC THỜI GIAN THỰC -->
-<section id="riskBox" class="card p-3.5 text-xs"></section>
+ <!-- CHECKLIST KỶ LUẬT & XUNG LỰC THỜI GIAN THỰC -->
+ <section id="riskBox" class="card p-3.5 text-xs"></section>
 
-<!-- TIN TỨC & VĨ MÔ MỸ THỜI GIAN THỰC (TIẾNG VIỆT) -->
+ <!-- TIN TỨC & VĨ MÔ MỸ THỜI GIAN THỰC (TIẾNG VIỆT) -->
  <section id="newsBox" class="card p-3.5 text-xs"></section>
 
  <!-- PHÂN TÍCH ĐA KHUNG & KỸ THUẬT -->
@@ -89,12 +89,12 @@ input:focus{border-color:#38bdf8}
  <section id="derivBox" class="card p-3.5 text-xs"></section>
 
  <p class="text-[10px] text-slate-500 px-1 leading-relaxed">
-  v14.0 Pro Trader Desk: Tích hợp Máy tính Quản trị Vốn (Position Sizing), Định giá Discount/Premium SMC, Thẻ kỷ luật Pre-Trade Checklist, Bộ lọc V-Shape Reclaim và Dữ liệu Phái sinh + Vĩ mô Mỹ thực tế.
+  v15.0 Momentum & Limit Pro: Tích hợp song song 2 chế độ vào lệnh thực chiến — Bắt Sóng Trực Tiếp (Market Momentum) và Đón Hồi (Pullback Limit), kết hợp SMC, Orderflow, Sóng chủ BTC và Tin Vĩ mô Mỹ.
  </p>
 </main>
 
 <script>
-// ==================== 1. CẤU HÌNH DANH SÁCH 26 MÃ ====================
+// ==================== 1. CẤU HÌNH DANH SÁCH 33 MÃ ====================
 const COINS = [
   { id: 'XAU', sym: 'XAUUSDT', bxSym: 'XAU-USDT', dec: 2, isGold: true, label: 'VÀNG' },
   { id: 'BTC', sym: 'BTCUSDT', bxSym: 'BTC-USDT', dec: 2 },
@@ -122,7 +122,6 @@ const COINS = [
   { id: 'SIREN', sym: 'SIRENUSDT', bxSym: 'SIREN-USDT', dec: 5, isBnbMeme: true, label: 'BNB MEME' },
   { id: 'CHEEMS', sym: '1000CHEEMSUSDT', bxSym: '1000CHEEMS-USDT', dec: 6, isBnbMeme: true, label: 'BNB MEME' },
   { id: 'FLOKI', sym: '1000FLOKIUSDT', bxSym: '1000FLOKI-USDT', dec: 5, isBnbMeme: true, label: 'BNB MEME' },
-  // Nhóm coin sóng niêm yết Upbit (Hàn Quốc) có Futures trên BingX
   { id: 'UXLINK', sym: 'UXLINKUSDT', bxSym: 'UXLINK-USDT', dec: 4, isUpbit: true, label: 'UPBIT' },
   { id: 'MOODENG', sym: 'MOODENGUSDT', bxSym: 'MOODENG-USDT', dec: 4, isUpbit: true, label: 'UPBIT' },
   { id: 'PNUT', sym: 'PNUTUSDT', bxSym: 'PNUT-USDT', dec: 4, isUpbit: true, label: 'UPBIT' },
@@ -577,7 +576,7 @@ function getBtcRegime() {
   };
 }
 
-// ==================== 4. CHỈ BÁO & THUẬT TOÁN PRO DESK ====================
+// ==================== 4. CHỈ BÁO & THUẬT TOÁN v15.0 MOMENTUM PRO ====================
 const ema = (a, p) => {
   const k = 2 / (p + 1), o = [];
   a.forEach((v, i) => o.push(i ? v * k + o[i - 1] * (1 - k) : v));
@@ -748,7 +747,6 @@ function calc(c, tf) {
   const hi16 = Math.max(...look.map(x => x.h)), lo16 = Math.min(...look.map(x => x.l));
   const { H: Hs, L: Ls } = swings(closed, cc.length < 45 ? 2 : 3);
 
-  // Vùng định giá SMC Premium / Discount trên biên 60 nến
   const k60 = cc.slice(-60), lH60 = Math.max(...k60.map(x => x.h)), lL60 = Math.min(...k60.map(x => x.l));
   const pdPct = Math.max(0, Math.min(100, Math.round(((P - lL60) / (lH60 - lL60 || 1)) * 100)));
   const pdZone = pdPct <= 40 ? 'DISCOUNT' : pdPct >= 60 ? 'PREMIUM' : 'EQUILIBRIUM';
@@ -767,9 +765,9 @@ function calc(c, tf) {
   const lastSwingHigh = Hs.length ? Hs.at(-1).p : hi16;
   const lastSwingLow = Ls.length ? Ls.at(-1).p : lo16;
 
-  if (posInRange24 >= 0.62 && bounceFromLowAtr >= 2.0 && P > e20Now && (P > lastSwingHigh || P > e50Now)) {
+  if (posInRange24 >= 0.62 && bounceFromLowAtr >= 1.9 && P > e20Now && (P > lastSwingHigh || P > e50Now)) {
     mssReversal = 1;
-  } else if (posInRange24 <= 0.38 && dropFromHighAtr >= 2.0 && P < e20Now && (P < lastSwingLow || P < e50Now)) {
+  } else if (posInRange24 <= 0.38 && dropFromHighAtr >= 1.9 && P < e20Now && (P < lastSwingLow || P < e50Now)) {
     mssReversal = -1;
   }
 
@@ -795,8 +793,8 @@ function calc(c, tf) {
   const [pd, pn] = pat(closed);
   if (pd) { s += pd * 7; n.push(pn); }
 
-  if (macd.hist > 0 && macd.prevHist <= 0) { s += 7; n.push('MACD cắt lên'); }
-  else if (macd.hist < 0 && macd.prevHist >= 0) { s -= 7; n.push('MACD cắt xuống'); }
+  if (macd.hist > 0 && macd.prevHist <= 0) { s += 8; n.push('MACD cắt lên'); }
+  else if (macd.hist < 0 && macd.prevHist >= 0) { s -= 8; n.push('MACD cắt xuống'); }
 
   if (bb.squeeze) n.push('BB Squeeze (Nén sóng)');
 
@@ -810,10 +808,10 @@ function calc(c, tf) {
     s -= 22;
     n.push('Stop-Hunt quét đỉnh (Đảo chiều giảm)');
   } else if (P > hi16) {
-    s += 14;
+    s += 15;
     n.push('Phá đỉnh 16 nến');
   } else if (P < lo16) {
-    s -= 14;
+    s -= 15;
     n.push('Thủng đáy 16 nến');
   }
 
@@ -824,12 +822,12 @@ function calc(c, tf) {
   }
 
   const liveMove = P - liveK.o;
-  if (Math.abs(liveMove) > 0.7 * at) {
+  if (Math.abs(liveMove) > 0.65 * at) {
     const ld = liveMove > 0 ? 1 : -1;
     s += ld * 7;
     n.push(ld > 0 ? 'Xung lực nến Live tăng mạnh' : 'Xung lực nến Live giảm mạnh');
   }
-  if (!hi && Math.abs(chg24) >= 4.0) {
+  if (!hi && Math.abs(chg24) >= 3.5) {
     const cd = chg24 > 0 ? 1 : -1;
     s += cd * 7;
     n.push(`Sóng 24H ${chg24 > 0 ? '+' : ''}${chg24.toFixed(1)}%`);
@@ -851,7 +849,7 @@ function calc(c, tf) {
 
   const avgVol = closed.slice(-20).reduce((a, x) => a + x.v, 0) / Math.min(20, closed.length) || 1;
   const vr = closed.at(-1).v / avgVol;
-  if (vr > 1.5) {
+  if (vr > 1.4) {
     const vd = closed.at(-1).c >= closed.at(-1).o ? 1 : -1;
     s += vd * 6;
     n.push(`Volume đột biến x${vr.toFixed(1)}`);
@@ -860,55 +858,56 @@ function calc(c, tf) {
   const stretchAtr = (P - e20Now) / (at || 1);
   let regime = 'RANGE', regimeTxt = 'Đi ngang / Nhiễu sóng (ADX < 20)';
   if (bb.squeeze) { regime = 'SQUEEZE'; regimeTxt = 'Nén biến động — Chuẩn bị nổ sóng'; }
-  else if (adx >= 25 && Math.abs(e20Now - e50Now) > 0.25 * at) { regime = 'TREND'; regimeTxt = `Đang có sóng mạnh (ADX ${adx.toFixed(0)})`; }
-  else if (adx >= 20) { regime = 'DEVELOPING'; regimeTxt = `Đang hình thành sóng (ADX ${adx.toFixed(0)})`; }
+  else if (adx >= 22 && Math.abs(e20Now - e50Now) > 0.2 * at) { regime = 'TREND'; regimeTxt = `Đang có sóng mạnh (ADX ${adx.toFixed(0)})`; }
+  else if (adx >= 18) { regime = 'DEVELOPING'; regimeTxt = `Đang hình thành sóng (ADX ${adx.toFixed(0)})`; }
 
   if (regime === 'RANGE' && !sweepReversal && !mssReversal) {
-    s = Math.round(s * 0.78);
+    s = Math.round(s * 0.8);
     n.push(`ADX yếu (${adx.toFixed(0)}) – Giảm điểm tránh nhiễu`);
   } else if (regime === 'TREND' && Math.sign(s) === Math.sign(tr[FS[1]])) {
-    s += Math.sign(s) * 8;
+    s += Math.sign(s) * 10;
     n.push(`🔥 Bắt sóng thuận xu hướng (ADX ${adx.toFixed(0)})`);
   }
 
-  const maxStretch = regime === 'TREND' ? 2.1 : 1.55;
+  // v15.0: Nới ngưỡng đuổi sóng lên 2.4 ATR khi đang có sóng thật để không bị lỡ tàu
+  const maxStretch = regime === 'TREND' ? 2.4 : 1.7;
   let overextended = 0;
   if (s < 0 && stretchAtr < -maxStretch) {
     overextended = -1;
-    const pen = Math.min(22, Math.round((Math.abs(stretchAtr) - (maxStretch - 0.15)) * 13));
+    const pen = Math.min(20, Math.round((Math.abs(stretchAtr) - (maxStretch - 0.15)) * 12));
     s += pen;
     n.push(`⚠ Đã giảm sâu (${Math.abs(stretchAtr).toFixed(1)} ATR) – Cấm Short đuổi`);
   } else if (s > 0 && stretchAtr > maxStretch) {
     overextended = 1;
-    const pen = Math.min(22, Math.round((stretchAtr - (maxStretch - 0.15)) * 13));
+    const pen = Math.min(20, Math.round((stretchAtr - (maxStretch - 0.15)) * 12));
     s -= pen;
     n.push(`⚠ Đã tăng nóng (+${stretchAtr.toFixed(1)} ATR) – Cấm Long đuổi`);
   }
 
-  const exh = (s > 0 && r > 72) || (s < 0 && r < 28);
+  const exh = (s > 0 && r > 75) || (s < 0 && r < 25);
   if (exh) {
     s += s > 0 ? -12 : 12;
-    n.push(r > 72 ? 'RSI quá mua (>72)' : 'RSI quá bán (<28)');
+    n.push(r > 75 ? 'RSI quá mua (>75)' : 'RSI quá bán (<25)');
   }
 
   const d0 = Math.sign(s);
   if (fr != null && !isNaN(fr)) {
-    if (fr > 0.0005) { s -= 8; n.push('Funding dương cao (Dễ rũ Long)'); }
-    else if (fr < -0.0005) { s += 8; n.push('Funding âm sâu (Dễ Short Squeeze)'); }
+    if (fr > 0.0005) { s -= 7; n.push('Funding dương cao (Dễ rũ Long)'); }
+    else if (fr < -0.0005) { s += 7; n.push('Funding âm sâu (Dễ Short Squeeze)'); }
   }
   if (dd.imb != null) s += Math.round(dd.imb * 8);
   if (dd.flow != null) {
     s += Math.round(dd.flow * 8);
-    if (Math.abs(dd.flow) > 0.22) n.push(dd.flow > 0 ? 'Taker mua chủ động' : 'Taker bán chủ động');
+    if (Math.abs(dd.flow) > 0.2) n.push(dd.flow > 0 ? 'Taker mua chủ động' : 'Taker bán chủ động');
   }
   if (dd.oi != null && d0) {
-    if (dd.oi > 0.012 && !overextended) { s += d0 * 6; n.push('OI tăng xác nhận'); }
+    if (dd.oi > 0.01 && !overextended) { s += d0 * 6; n.push('OI tăng xác nhận'); }
     else if (dd.oi > 0.025 && overextended) { s -= d0 * 8; n.push('OI tăng cuối sóng (Dễ Squeeze)'); }
-    else if (dd.oi < -0.012) { s -= d0 * 6; n.push('OI giảm (Chốt lời)'); }
+    else if (dd.oi < -0.012) { s -= d0 * 5; n.push('OI giảm (Chốt lời)'); }
   }
   if (dd.ls) {
-    if (dd.ls > 1.8) { s -= 6; n.push('Đám đông quá nghiêng Long'); }
-    else if (dd.ls < 0.7) { s += 6; n.push('Đám đông quá nghiêng Short'); }
+    if (dd.ls > 1.85) { s -= 6; n.push('Đám đông quá nghiêng Long'); }
+    else if (dd.ls < 0.65) { s += 6; n.push('Đám đông quá nghiêng Short'); }
   }
   if (dd.lL != null && dd.lL > 5e6 && dd.lL > dd.lS * 3) { s += 6; n.push('Vừa quét thanh lý Long'); }
   if (dd.lS != null && dd.lS > 5e6 && dd.lS > dd.lL * 3) { s -= 6; n.push('Vừa quét thanh lý Short'); }
@@ -919,7 +918,7 @@ function calc(c, tf) {
     if (br.ready) {
       const btcBear = br.t4 < 0 && br.t1 < 0;
       const btcBull = br.t4 > 0 && br.t1 > 0;
-      const pen = (c.isAI || c.isBnbMeme) ? 14 : 10;
+      const pen = (c.isAI || c.isBnbMeme) ? 12 : 9;
       if (s > 0 && btcBear) {
         s -= pen;
         btcConflict = true;
@@ -942,7 +941,7 @@ function calc(c, tf) {
     const wNews = c.isGold ? 1.3 : 1.0;
     const ns = Math.round(nw.score * wNews);
     if ((s > 15 && ns <= -6) || (s < -15 && ns >= 6)) {
-      s += Math.round(ns * 0.8);
+      s += Math.round(ns * 0.7);
       macroConflict = true;
       n.push(`⚠ Tin Vĩ mô Mỹ ngược chiều (${ns > 0 ? '+' : ''}${ns})`);
     } else if ((s > 15 && ns >= 6) || (s < -15 && ns <= -6)) {
@@ -958,21 +957,20 @@ function calc(c, tf) {
   if (mssReversal === -1 && s > 0) s = Math.min(0, s);
 
   const score = Math.max(-100, Math.min(100, Math.round(s)));
-  const dir = score >= 26 ? 1 : score <= -26 ? -1 : 0;
+  const dir = score >= 25 ? 1 : score <= -25 ? -1 : 0;
 
-  // Đồng bộ nhãn SMC Discount/Premium theo đúng chiều tín hiệu chính (tránh mâu thuẫn khi có sóng)
   if (dir < 0) {
     pdLabel = pdZone === 'DISCOUNT'
-      ? `Chiết khấu (${pdPct}%) — Sóng giảm, hạn chế Short đuổi (chờ hồi)`
+      ? `Chiết khấu (${pdPct}%) — Sóng giảm, hạn chế Short đuổi`
       : pdZone === 'PREMIUM'
       ? `Đắt đỏ (${pdPct}%) — Thuận chiều canh SHORT`
-      : `Cân bằng (${pdPct}%) — Chờ hồi lên vùng Đắt đỏ để SHORT`;
+      : `Cân bằng (${pdPct}%) — Thuận xu hướng SHORT`;
   } else if (dir > 0) {
     pdLabel = pdZone === 'PREMIUM'
-      ? `Đắt đỏ (${pdPct}%) — Sóng tăng, hạn chế Long đuổi (chờ hồi)`
+      ? `Đắt đỏ (${pdPct}%) — Sóng tăng, hạn chế Long đuổi`
       : pdZone === 'DISCOUNT'
       ? `Chiết khấu (${pdPct}%) — Thuận chiều canh LONG`
-      : `Cân bằng (${pdPct}%) — Chờ hồi về vùng Chiết khấu để LONG`;
+      : `Cân bằng (${pdPct}%) — Thuận xu hướng LONG`;
   }
 
   const sH = Math.max(...cc.slice(-24).map(x => x.h)), sL = Math.min(...cc.slice(-24).map(x => x.l));
@@ -980,7 +978,8 @@ function calc(c, tf) {
     c, tf, score, dir, notes: n, price: P, rsi: r, atr: at, adx, regime, regimeTxt, tr, rs,
     pdPct, pdZone, pdLabel,
     e20: e20Now, e50: e50Now, e200, vw: vw ? vw.at(-1) : null,
-    sH, sL, fr, exh, vr, btcConflict, overextended, sweepReversal, mssReversal, stretchAtr, st, stTxt, macroConflict, usSes
+    sH, sL, fr, exh, vr, btcConflict, overextended, sweepReversal, mssReversal, stretchAtr, st, stTxt, macroConflict, usSes,
+    entryMode: 'LIMIT'
   };
 
   const sup = Ls.filter(x => x.p < P).at(-1), res = Hs.filter(x => x.p > P).at(-1);
@@ -1064,37 +1063,53 @@ function calc(c, tf) {
     const a2 = rawTargets.find(x => R(x) >= Math.max(2.2, R(tp1) + 0.5) && R(x) <= 5.5);
     const tp2 = clampTgt(a2 || (avg + dir * rk * Math.max(2.6, R(tp1) + 0.9)));
 
+    // v15.0: Nới vùng chạm Pullback lên 0.55 ATR và hỗ trợ thêm chế độ VÀO THEO SÓNG (Momentum)
     const pullbackConfirmed = dir > 0
-      ? (liveK.l <= e1 + 0.25 * at && P >= liveK.o)
-      : (liveK.h >= e1 - 0.25 * at && P <= liveK.o);
-    const near = Math.abs(P - e1) < (hi ? 0.35 : 0.25) * at && pullbackConfirmed;
+      ? (liveK.l <= e1 + 0.55 * at && P >= liveK.o * 0.999)
+      : (liveK.h >= e1 - 0.55 * at && P <= liveK.o * 1.001);
+    const near = Math.abs(P - e1) < (hi ? 0.65 : 0.55) * at && pullbackConfirmed;
+
+    const momAligned = (dir > 0 && P > e20Now && (regime === 'TREND' || regime === 'DEVELOPING' || Math.abs(score) >= 48))
+      || (dir < 0 && P < e20Now && (regime === 'TREND' || regime === 'DEVELOPING' || Math.abs(score) >= 48));
+    const isMomentumEntry = !overextended && !exh && !btcConflict && momAligned && Math.abs(score) >= 38;
+
+    if (near && Math.abs(score) >= 36) g.entryMode = 'PULLBACK';
+    else if (isMomentumEntry) g.entryMode = 'MOMENTUM';
 
     const slPct = (rk / avg) * 100;
     const safeLev = Math.max(1, Math.min(20, Math.floor(60 / (slPct || 1))));
 
     Object.assign(g, {
-      e1, e2, sl, avg, tp1, tp2, rr1: Math.max(0.5, R(tp1)), rr2: Math.max(1.0, R(tp2)), s1: !!a1, s2: !!a2, slPct, safeLev,
-      t1: z1 ? z1.tags : ['EMA20'], t2: z2 ? z2.tags : ['DCA kỹ thuật'],
+      e1: g.entryMode === 'MOMENTUM' ? P : e1,
+      e2, sl, avg: g.entryMode === 'MOMENTUM' ? (P + e2) / 2 : avg,
+      tp1, tp2, rr1: Math.max(0.5, R(tp1)), rr2: Math.max(1.0, R(tp2)), s1: !!a1, s2: !!a2, slPct, safeLev,
+      t1: g.entryMode === 'MOMENTUM' ? ['Market theo sóng', 'EMA20 dẫn hướng'] : (z1 ? z1.tags : ['EMA20']),
+      t2: z2 ? z2.tags : ['DCA kỹ thuật'],
       w1: z1 ? z1.w : 0, w2: z2 ? z2.w : 0,
-      d1: Math.abs(P - e1) / P * 100, near, pullbackConfirmed, isMacroTf: hi
+      d1: g.entryMode === 'MOMENTUM' ? 0 : Math.abs(P - e1) / P * 100,
+      near, pullbackConfirmed, isMomentumEntry, isMacroTf: hi
     });
-    g.grade = g.w1 >= 5.2 ? 'A+' : g.w1 >= 3.8 ? 'A' : g.w1 >= 2.5 ? 'B' : 'C';
+    g.grade = (g.w1 >= 5.2 || Math.abs(score) >= 58) ? 'A+' : (g.w1 >= 3.8 || Math.abs(score) >= 44) ? 'A' : (g.w1 >= 2.5 || Math.abs(score) >= 32) ? 'B' : 'C';
   }
   return g;
 }
 
+// v15.0: Cho phép bật cả tín hiệu PULLBACK lẫn THEO SÓNG (Momentum), không khóa cứng giờ Mỹ
 const lab = g => {
   const s = g.score;
-  if (g.overextended && Math.abs(s) >= 26) {
+  if (g.overextended && Math.abs(s) >= 25) {
     return [s > 0 ? 'ĐÃ TĂNG NÓNG – CHỜ HỒI' : 'ĐÃ GIẢM SÂU – CHỜ HỒI', 'text-amber-300', 'bg-amber-500/10 border-amber-500/35'];
   }
-  if ((g.btcConflict || g.macroConflict) && Math.abs(s) >= 26) {
+  if ((g.btcConflict || g.macroConflict) && Math.abs(s) >= 25 && Math.abs(s) < 48) {
     return ['CẨN TRỌNG – NGƯỢC VĨ MÔ/BTC', 'text-amber-300', 'bg-amber-500/10 border-amber-500/35'];
   }
-  if (s >= 42 && g.near && !g.exh && !g.usSes.isRedNewsWindow) return ['VÀO LỆNH LONG', 'text-emerald-400', 'bg-emerald-500/15 border-emerald-500/40'];
-  if (s >= 26) return ['CHỜ LIMIT LONG', 'text-emerald-300', 'bg-emerald-500/10 border-emerald-500/30'];
-  if (s <= -42 && g.near && !g.exh && !g.usSes.isRedNewsWindow) return ['VÀO LỆNH SHORT', 'text-rose-400', 'bg-rose-500/15 border-rose-500/40'];
-  if (s <= -26) return ['CHỜ LIMIT SHORT', 'text-rose-300', 'bg-rose-500/10 border-rose-500/30'];
+  if (s >= 36 && g.entryMode === 'PULLBACK' && !g.exh) return ['VÀO LỆNH LONG (PULLBACK)', 'text-emerald-400', 'bg-emerald-500/20 border-emerald-400/60'];
+  if (s >= 38 && g.entryMode === 'MOMENTUM' && !g.exh) return ['VÀO LỆNH LONG (THEO SÓNG)', 'text-emerald-300', 'bg-emerald-500/15 border-emerald-500/50'];
+  if (s >= 25) return ['CHỜ LIMIT LONG', 'text-emerald-300', 'bg-emerald-500/10 border-emerald-500/30'];
+
+  if (s <= -36 && g.entryMode === 'PULLBACK' && !g.exh) return ['VÀO LỆNH SHORT (PULLBACK)', 'text-rose-400', 'bg-rose-500/20 border-rose-400/60'];
+  if (s <= -38 && g.entryMode === 'MOMENTUM' && !g.exh) return ['VÀO LỆNH SHORT (THEO SÓNG)', 'text-rose-300', 'bg-rose-500/15 border-rose-500/50'];
+  if (s <= -25) return ['CHỜ LIMIT SHORT', 'text-rose-300', 'bg-rose-500/10 border-rose-500/30'];
   return ['ĐỨNG NGOÀI / QUAN SÁT', 'text-slate-400', 'bg-slate-800/40 border-slate-700/70'];
 };
 
@@ -1123,10 +1138,13 @@ function renderScan() {
 
   const visibleCoins = COINS.filter(c => S.cat === 'ALL' ? true : S.cat === 'UPBIT' ? c.isUpbit : S.cat === 'BNB_MEME' ? c.isBnbMeme : S.cat === 'AI' ? c.isAI : (!c.isAI && !c.isBnbMeme && !c.isUpbit));
   const all = COINS.map(c => ({ c, g: S.sc[c.id] || calc(c, S.tf) })).filter(x => x.g);
-  const best = [...all].sort((a, b) => Math.abs(b.g.score) - Math.abs(a.g.score)).filter(x => Math.abs(x.g.score) >= 26).slice(0, 3);
+  const best = [...all].sort((a, b) => Math.abs(b.g.score) - Math.abs(a.g.score)).filter(x => Math.abs(x.g.score) >= 25).slice(0, 4);
   $('top').innerHTML = best.length
-    ? 'Cơ hội nổi bật (' + S.tf.toUpperCase() + '): ' + best.map(x => `<button onclick="pick('${x.c.id}')" class="underline font-bold ${x.g.score > 0 ? 'text-emerald-400' : 'text-rose-400'} mr-2.5">${x.c.id} (${x.g.score > 0 ? '+' : ''}${x.g.score})</button>`).join('')
-    : `Khung ${S.tf.toUpperCase()}: Thị trường đang tích lũy, chưa có mã nào đạt điểm hội tụ mạnh (≥26).`;
+    ? 'Cơ hội nổi bật (' + S.tf.toUpperCase() + '): ' + best.map(x => {
+        const tag = x.g.entryMode === 'MOMENTUM' || x.g.entryMode === 'PULLBACK' ? ' • VÀO NGAY' : '';
+        return `<button onclick="pick('${x.c.id}')" class="underline font-bold ${x.g.score > 0 ? 'text-emerald-400' : 'text-rose-400'} mr-2.5">${x.c.id} (${x.g.score > 0 ? '+' : ''}${x.g.score}${tag})</button>`;
+      }).join('')
+    : `Khung ${S.tf.toUpperCase()}: Thị trường đang tích lũy, chưa có mã nào đạt điểm hội tụ mạnh (≥25).`;
 
   $('scan').innerHTML = visibleCoins.map(c => {
     const D = S.data[c.id], g = S.sc[c.id] || calc(c, S.tf), act = c.id === S.coin.id;
@@ -1158,22 +1176,24 @@ function box(t, v, cls, sub) {
 function renderSig(g) {
   const el = $('sigBox');
   if (!g) { el.innerHTML = 'Đang đồng bộ nến thời gian thực từ sàn...'; return; }
-  const c = g.c, d = c.dec, [t, cl] = lab(g.score ? g : { score: 0 }), f = v => fp(v, d);
+  const c = g.c, d = c.dec, [t, cl] = lab(g), f = v => fp(v, d);
   const catBadge = c.isGold ? ' • HỢP ĐỒNG VÀNG BINGX' : c.isAI ? ' • NHÓM CÔNG NGHỆ AI BINGX' : c.isUpbit ? ' • SÓNG UPBIT HÀN QUỐC' : c.isBnbMeme ? ' • MEME HỆ BNB ALPHA BINGX' : '';
 
   let traderNote = '';
   if (g.isMacroTf) {
-    traderNote = `Bạn đang xem <b>Khung Vĩ Mô ${g.tf.toUpperCase()}</b> — dùng để xác định xu hướng dòng tiền lớn và vùng thanh khoản chủ chốt. Để bóp SL tối ưu khi đánh Futures, hãy đối chiếu thêm khung <b>4H</b> hoặc <b>1H</b>.`;
+    traderNote = `Bạn đang xem <b>Khung Vĩ Mô ${g.tf.toUpperCase()}</b> — dùng để xác định xu hướng dòng tiền lớn. Để bóp SL tối ưu khi đánh Futures, hãy đối chiếu thêm khung <b>4H</b> hoặc <b>1H</b>.`;
   } else if (g.mssReversal === 1 && !g.dir) {
     traderNote = `Giá vừa bật tăng hình chữ V từ đáy (V-Shape Reclaim), hệ thống tự động <b>khóa toàn bộ lệnh Limit Short</b> để tránh bị Short Squeeze. Chờ cấu trúc tạo đáy sau cao hơn (HL) để tìm điểm Long.`;
   } else if (!g.dir) {
     traderNote = `Thị trường đang đi ngang tích lũy (${g.stTxt}), điểm hội tụ chưa đủ ngưỡng an toàn. Đứng ngoài bảo toàn vốn, chờ quét thanh khoản tại Hỗ trợ <b class="mono text-emerald-400">${f(g.sup)}</b> hoặc Kháng cự <b class="mono text-rose-400">${f(g.res)}</b>.`;
+  } else if (g.entryMode === 'MOMENTUM') {
+    traderNote = `🔥 <b>KÍCH HOẠT VÀO LỆNH THEO SÓNG (${g.dir > 0 ? 'LONG' : 'SHORT'}):</b> Động lượng thị trường đang rất khỏe (ADX ${g.adx.toFixed(0)}, thuận cấu trúc ${g.stTxt}). Vào <b>50% Market ngay tại giá hiện tại (${f(g.e1)})</b> để không lỡ tàu, kê <b>50% Limit 2 tại (${f(g.e2)})</b> đón nhịp retest. Đặt SL tuyệt đối tại ${f(g.sl)}.`;
+  } else if (g.entryMode === 'PULLBACK') {
+    traderNote = `✅ <b>ĐIỂM VÀO PULLBACK CHUẨN (${g.dir > 0 ? 'LONG' : 'SHORT'} — Hạng ${g.grade}):</b> Giá đã hồi về sát vùng hội tụ Limit 1 kèm nến từ chối. Chia vốn 50/50 tại L1/L2, đặt SL tuyệt đối và dời hòa vốn khi chạm TP1.`;
   } else if (g.overextended) {
-    traderNote = `Giá đã chạy quá xa trục EMA20 (${Math.abs(g.stretchAtr).toFixed(1)} ATR). Tuyệt đối không mở lệnh đuổi theo sóng hiện tại vì rủi ro bị giật ngược rất cao.`;
+    traderNote = `Giá đã chạy quá xa trục EMA20 (${Math.abs(g.stretchAtr).toFixed(1)} ATR). Tuyệt đối không mở lệnh đuổi theo sóng hiện tại vì rủi ro bị giật ngược rất cao — hãy chờ nhịp hồi về Limit 1.`;
   } else if (g.btcConflict || g.macroConflict) {
     traderNote = `Tín hiệu kỹ thuật đang đi ngược chiều Sóng chủ BTC hoặc Vĩ mô Mỹ. Giảm 50% khối lượng lệnh, chỉ giải ngân khi giá chạm vùng Limit 2 có Order Block / Fibo 0.618.`;
-  } else if (g.near && Math.abs(g.score) >= 42) {
-    traderNote = `Setup đạt chuẩn vào lệnh ${g.dir > 0 ? 'LONG' : 'SHORT'} (Hạng ${g.grade}): Cấu trúc đồng thuận, giá đã hồi về vùng hội tụ có nến từ chối. Chia vốn 50/50 tại L1/L2, đặt SL tuyệt đối và dời hòa vốn khi chạm TP1.`;
   } else {
     traderNote = `Xu hướng nghiêng về ${g.dir > 0 ? 'LONG' : 'SHORT'} (${g.stTxt}), giá cách Limit 1 khoảng ${g.d1.toFixed(2)}%. Kiên nhẫn đặt sẵn lệnh chờ Limit thay vì bấm Market.`;
   }
@@ -1195,9 +1215,10 @@ function renderSig(g) {
   </div>`;
 
   if (g.dir) {
+    const l1Title = g.entryMode === 'MOMENTUM' ? 'Vào ngay 50% (Market)' : 'Vào lệnh 1 (50%)';
     h += `<div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-3">
-     ${box('Vào lệnh 1 (50%)', f(g.e1), 'text-sky-300', g.t1.join(' + '))}
-     ${box('Vào lệnh 2 (50%)', f(g.e2), 'text-indigo-300', g.t2.join(' + '))}
+     ${box(l1Title, f(g.e1), g.entryMode === 'MOMENTUM' ? 'text-emerald-300' : 'text-sky-300', g.t1.join(' + '))}
+     ${box('Limit 2 (50% Retest)', f(g.e2), 'text-indigo-300', g.t2.join(' + '))}
      ${box('Cắt lỗ (SL)', f(g.sl), 'text-rose-400', `−${g.slPct.toFixed(2)}% • Lev tối đa x${g.safeLev}`)}
      ${box('Chốt lời 1 (50%)', f(g.tp1), 'text-emerald-300', `${g.s1 ? 'Cản cấu trúc' : 'Mục tiêu'} 1:${g.rr1.toFixed(1)}`)}
      ${box('Chốt lời 2 (50%)', f(g.tp2), 'text-emerald-400', `${g.s2 ? 'Cản cấu trúc' : 'Mục tiêu'} 1:${g.rr2.toFixed(1)}`)}
@@ -1216,15 +1237,14 @@ function renderRisk(g) {
   const D = S.data[g.c.id] || {};
   const d = D.dv || {};
 
-  // Kiểm tra đồng thuận dòng tiền thực tế (Orderflow Execution Pro)
   const flowAligned = !g.dir || d.flow == null || (g.dir > 0 ? d.flow > -0.08 : d.flow < 0.08);
   const imbAligned = !g.dir || d.imb == null || (g.dir > 0 ? d.imb > -0.10 : d.imb < 0.10);
   const chkOrderflow = flowAligned && imbAligned;
 
-  const chkRegime = g.regime === 'TREND' || g.regime === 'SQUEEZE';
-  const chkPd = !g.dir ? false : (g.dir > 0 ? g.pdPct <= 55 : g.pdPct >= 45);
+  const chkRegime = g.regime === 'TREND' || g.regime === 'SQUEEZE' || g.regime === 'DEVELOPING';
+  const chkPd = !g.dir ? false : (g.dir > 0 ? g.pdPct <= 65 : g.pdPct >= 35);
   const chkBtc = !g.btcConflict;
-  const chkMacro = !g.macroConflict && !g.usSes.isRedNewsWindow;
+  const chkMacro = !g.macroConflict;
   const chkRR = g.dir && g.rr1 >= 1.3;
   const passed = [chkRegime, chkPd, chkBtc, chkMacro, chkRR, chkOrderflow].filter(Boolean).length;
 
@@ -1233,6 +1253,7 @@ function renderRisk(g) {
   const flowTxt = d.flow == null ? '--' : `${d.flow > 0 ? '+' : ''}${(d.flow * 100).toFixed(0)}%`;
   const imbTxt = d.imb == null ? '--' : `${d.imb > 0 ? '+' : ''}${(d.imb * 100).toFixed(0)}%`;
   const oiTxt = d.oi == null ? '--' : `${d.oi > 0 ? '+' : ''}${(d.oi * 100).toFixed(2)}%`;
+  const statusEntry = g.entryMode === 'MOMENTUM' ? 'VÀO THEO SÓNG' : g.entryMode === 'PULLBACK' ? 'SÁT LIMIT 1' : g.dir ? `Cách ${g.d1.toFixed(2)}%` : 'Chờ cấu trúc';
 
   el.innerHTML = `<div class="flex items-center justify-between flex-wrap gap-2 mb-2.5">
     <div class="text-[11px] font-bold text-slate-400 uppercase">Xung Lực Dòng Tiền Thời Gian Thực & Checklist Vào Lệnh</div>
@@ -1242,7 +1263,7 @@ function renderRisk(g) {
     ${box('Taker CVD (Live)', flowTxt, d.flow > 0.1 ? 'text-emerald-400' : d.flow < -0.1 ? 'text-rose-400' : 'text-slate-300', d.flow == null ? 'Đang đồng bộ' : (d.flow > 0 ? 'Phe Mua chủ động' : 'Phe Bán chủ động'))}
     ${box('Lệch sổ lệnh (±1%)', imbTxt, d.imb > 0.1 ? 'text-emerald-400' : d.imb < -0.1 ? 'text-rose-400' : 'text-slate-300', d.imb == null ? 'Đang đồng bộ' : (d.imb > 0 ? 'Lực kê Mua dày hơn' : 'Lực kê Bán dày hơn'))}
     ${box('Biến động OI (1H)', oiTxt, d.oi > 0 ? 'text-emerald-300' : d.oi < 0 ? 'text-rose-300' : 'text-slate-300', d.oi == null ? 'Đang đồng bộ' : (d.oi > 0 ? 'Dòng tiền mới vào' : 'Vị thế đang đóng bớt'))}
-    ${box('Xác nhận nến / Pullback', g.near ? 'SÁT LIMIT 1' : g.dir ? `Cách ${g.d1.toFixed(2)}%` : 'Chờ cấu trúc', g.near ? 'text-emerald-400' : 'text-sky-300', g.pullbackConfirmed ? 'Đã có nến từ chối giá' : 'Chưa có xác nhận rút chân')}
+    ${box('Trạng thái điểm vào', statusEntry, g.entryMode !== 'LIMIT' ? 'text-emerald-400' : 'text-sky-300', g.entryMode === 'MOMENTUM' ? 'Sóng khỏe — không chờ sâu' : g.pullbackConfirmed ? 'Đã có nến từ chối giá' : 'Chưa có xác nhận rút chân')}
   </div>
   <div class="mb-2">
     <div class="flex justify-between text-[10px] text-slate-400 mb-1">
@@ -1258,7 +1279,7 @@ function renderRisk(g) {
     ${pill(chkOrderflow, 'Đồng thuận Orderflow')}
     ${pill(chkPd, 'Vị trí Discount/Premium')}
     ${pill(chkBtc, 'Thuận Sóng Chủ BTC')}
-    ${pill(chkMacro, 'An toàn Tin Mỹ')}
+    ${pill(chkMacro, 'Vĩ mô không ngược chiều')}
     ${pill(chkRR, 'Tỷ lệ R:R ≥ 1.3')}
   </div>`;
 }
@@ -1316,7 +1337,7 @@ function renderTA(g) {
    ${box('Hỗ trợ swing gần nhất', f(g.sup), 'text-emerald-300', 'Đồng bộ đường HT trên chart')}
    ${box('Kháng cự swing gần nhất', f(g.res), 'text-rose-300', 'Đồng bộ đường KC trên chart')}
    ${g.e200 ? box('Vị trí so EMA200', up ? 'Trên EMA200' : 'Dưới EMA200', up ? 'text-emerald-300' : 'text-rose-300', f(g.e200)) : box('EMA200', 'Chưa đủ 150 nến', '', 'dùng EMA50 làm trục')}
-   ${box('Volume nến vừa đóng', 'x' + g.vr.toFixed(2), g.vr > 1.5 ? 'text-amber-300' : '', g.vr > 1.5 ? 'Đột biến so với TB20' : 'So với trung bình 20 nến')}
+   ${box('Volume nến vừa đóng', 'x' + g.vr.toFixed(2), g.vr > 1.4 ? 'text-amber-300' : '', g.vr > 1.4 ? 'Đột biến so với TB20' : 'So với trung bình 20 nến')}
    ${box('ATR(14) & ADX', `${f(g.atr)} • ADX ${g.adx.toFixed(0)}`, '', (g.atr / g.price * 100).toFixed(2) + '% giá')}
   </div>`;
 }
@@ -1366,7 +1387,7 @@ function draw(g) {
     const E = p => ema(cl, Math.min(p, cl.length)).slice(-N), hi = S.tf === '1w' || S.tf === '1M';
     const e20 = E(20), e50 = E(50), e200 = all.length >= 150 ? E(200) : null, vw = hi ? null : vwap(all).slice(-N);
     const P = cur.c, up = P >= cur.o, pcol = up ? '#10b981' : '#ef4444';
-    const lv = g && g.dir ? [[g.e1, '#38bdf8', 'L1'], [g.e2, '#818cf8', 'L2'], [g.sl, '#f43f5e', 'SL'], [g.tp1, '#10b981', 'TP1'], [g.tp2, '#10b981', 'TP2']] : [];
+    const lv = g && g.dir ? [[g.e1, '#38bdf8', g.entryMode === 'MOMENTUM' ? 'MKT' : 'L1'], [g.e2, '#818cf8', 'L2'], [g.sl, '#f43f5e', 'SL'], [g.tp1, '#10b981', 'TP1'], [g.tp2, '#10b981', 'TP2']] : [];
 
     let mn = Math.min(...ks.map(v => v.l)), mx = Math.max(...ks.map(v => v.h));
     if (g) {
